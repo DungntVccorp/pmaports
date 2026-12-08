@@ -1,0 +1,89 @@
+--- a/arch/arm64/kernel/setup.c
++++ b/arch/arm64/kernel/setup.c
+@@ -278,6 +278,26 @@
+ 	return __cpu_logical_map[cpu];
+ }
+ 
++/* Lotus S3 bring-up: paint 40-row bands into all 3 LK framebuffers (no serial port). */
++#define LOTUS_FB	0xff370000UL
++#define LOTUS_FRAME	0x398000UL
++#define LOTUS_STRIDE	2944UL
++static void __init lotus_mark_early(unsigned int y, u32 color)
++{
++	unsigned long i, len = 40 * LOTUS_STRIDE;
++	int f;
++
++	for (f = 0; f < 3; f++) {
++		u32 __iomem *p = early_ioremap(LOTUS_FB + f * LOTUS_FRAME + y * LOTUS_STRIDE, len);
++
++		if (!p)
++			continue;
++		for (i = 0; i < len / 4; i++)
++			writel_relaxed(color, p + i);
++		early_iounmap(p, len);
++	}
++}
++
+ void __init __no_sanitize_address setup_arch(char **cmdline_p)
+ {
+ 	setup_initial_init_mm(_text, _etext, _edata, _end);
+@@ -288,6 +308,7 @@
+ 
+ 	early_fixmap_init();
+ 	early_ioremap_init();
++	lotus_mark_early(200, 0xffffff00);	/* yellow: MMU on, setup_arch */
+ 
+ 	setup_machine_fdt(__fdt_pointer);
+ 
+@@ -340,6 +361,8 @@
+ 
+ 	if (acpi_disabled)
+ 		unflatten_device_tree();
++
++	lotus_mark_early(400, 0xff00ffff);	/* cyan: DT unflattened */
+ 
+ 	bootmem_init();
+ 
+--- a/init/main.c
++++ b/init/main.c
+@@ -116,6 +116,7 @@
+ #include <trace/events/initcall.h>
+ 
+ #include <kunit/test.h>
++#include <linux/io.h>
+ 
+ static int kernel_init(void *);
+ 
+@@ -1569,6 +1570,23 @@
+ 	free_initmem_default(POISON_FREE_INITMEM);
+ }
+ 
++/* Lotus S3 bring-up marker: magenta band right before running /init. */
++static noinline void lotus_mark_late(unsigned int y, u32 color)
++{
++	unsigned long i, len = 40 * 2944UL;
++	int f;
++
++	for (f = 0; f < 3; f++) {
++		u32 __iomem *p = ioremap(0xff370000UL + f * 0x398000UL + y * 2944UL, len);
++
++		if (!p)
++			continue;
++		for (i = 0; i < len / 4; i++)
++			writel_relaxed(color, p + i);
++		iounmap(p);
++	}
++}
++
+ static int __ref kernel_init(void *unused)
+ {
+ 	int ret;
+@@ -1602,6 +1620,8 @@
+ 	rcu_end_inkernel_boot();
+ 
+ 	do_sysctl_args();
++
++	lotus_mark_late(600, 0xffff00ff);
+ 
+ 	if (ramdisk_execute_command) {
+ 		ret = run_init_process(ramdisk_execute_command);
