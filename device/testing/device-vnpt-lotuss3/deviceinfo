@@ -17,7 +17,7 @@ deviceinfo_create_initfs_extra="true"
 
 # Bootloader related (stock MediaTek LK, 64-bit kernel, appended DTB)
 deviceinfo_flash_method="fastboot"
-deviceinfo_kernel_cmdline="console=tty0 ignore_loglevel clk_ignore_unused pd_ignore_unused regulator_ignore_unused PMOS_NO_OUTPUT_REDIRECT pmos.debug-shell"
+deviceinfo_kernel_cmdline="bootopt=64S3,32N2,64N2 console=tty0 ignore_loglevel clk_ignore_unused pd_ignore_unused regulator_ignore_unused PMOS_NO_OUTPUT_REDIRECT pmos.debug-shell"
 deviceinfo_generate_bootimg="true"
 deviceinfo_append_dtb="true"
 deviceinfo_flash_offset_base="0x40000000"
