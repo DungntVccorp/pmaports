@@ -13,6 +13,7 @@ deviceinfo_dtb="mediatek/mt6753-vnpt-lotuss3"
 deviceinfo_chassis="handset"
 deviceinfo_screen_width="720"
 deviceinfo_screen_height="1280"
+deviceinfo_create_initfs_extra="true"
 
 # Bootloader related (stock MediaTek LK, 64-bit kernel, appended DTB)
 deviceinfo_flash_method="fastboot"
