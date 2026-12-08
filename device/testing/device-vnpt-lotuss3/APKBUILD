@@ -1,0 +1,28 @@
+# Reference: <https://postmarketos.org/devicepkg>
+maintainer=""
+pkgname=device-vnpt-lotuss3
+pkgdesc="VNPT Lotus S3 LTE"
+pkgver=1
+pkgrel=0
+url="https://postmarketos.org"
+license="MIT"
+arch="aarch64"
+options="!check !archcheck"
+depends="
+	linux-postmarketos-mediatek-mt6735
+	mkbootimg
+	postmarketos-base
+"
+makedepends="devicepkg-dev"
+source="deviceinfo"
+
+build() {
+	devicepkg_build $startdir $pkgname
+}
+
+package() {
+	devicepkg_package $startdir $pkgname
+}
+sha512sums="
+b7c15eb0685f2330d5160a4d9f2776d2dd8a1e6c0c41b53d8b9c08608c460456dbd6c5d58265426d710c8959b971d7ce4185b3b897d0df00d88c297b48f57564  deviceinfo
+"

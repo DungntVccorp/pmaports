@@ -1,0 +1,128 @@
+diff --git a/arch/arm64/boot/dts/mediatek/Makefile b/arch/arm64/boot/dts/mediatek/Makefile
+index 0f7ea03..7ddf392 100644
+--- a/arch/arm64/boot/dts/mediatek/Makefile
++++ b/arch/arm64/boot/dts/mediatek/Makefile
+@@ -2,6 +2,7 @@
+ dtb-$(CONFIG_ARCH_MEDIATEK) += mt2712-evb.dtb
+ dtb-$(CONFIG_ARCH_MEDIATEK) += mt6735p-doogee-x5pro.dtb
+ dtb-$(CONFIG_ARCH_MEDIATEK) += mt6737t-samsung-grandpplte.dtb
++dtb-$(CONFIG_ARCH_MEDIATEK) += mt6753-vnpt-lotuss3.dtb
+ dtb-$(CONFIG_ARCH_MEDIATEK) += mt6755-evb.dtb
+ dtb-$(CONFIG_ARCH_MEDIATEK) += mt6779-evb.dtb
+ dtb-$(CONFIG_ARCH_MEDIATEK) += mt6795-evb.dtb
+diff --git a/arch/arm64/boot/dts/mediatek/mt6753-vnpt-lotuss3.dts b/arch/arm64/boot/dts/mediatek/mt6753-vnpt-lotuss3.dts
+new file mode 100644
+index 0000000..9e38794
+--- /dev/null
++++ b/arch/arm64/boot/dts/mediatek/mt6753-vnpt-lotuss3.dts
+@@ -0,0 +1,110 @@
++// SPDX-License-Identifier: BSD-3-Clause
++/*
++ * VNPT Vivas Lotus S3 LTE (MT6753, MT6328 PMIC, 3 GB RAM, nt35521 720x1280 panel).
++ * Based on mt6735p-doogee-x5pro.dts. Headless bring-up: cpu0, eMMC, USB peripheral,
++ * simple-framebuffer left by stock LK, ramoops.
++ */
++
++/dts-v1/;
++
++#include "mt6735.dtsi"
++#include "mt6328.dtsi"
++
++/ {
++	model = "VNPT Lotus S3 LTE";
++	compatible = "vnpt,lotuss3", "mediatek,mt6753", "mediatek,mt6735";
++
++	chosen {
++		#address-cells = <2>;
++		#size-cells = <2>;
++		ranges;
++
++		stdout-path = "framebuffer";
++
++		zimage64,cmdline-override = "console=tty0 ignore_loglevel clk_ignore_unused pd_ignore_unused regulator_ignore_unused PMOS_NO_OUTPUT_REDIRECT pmos.debug-shell";
++
++		/* Framebuffer set up by stock LK (atag,videolfb): 720x1280, 736 px virtual width */
++		framebuffer: framebuffer@ff370000 {
++			compatible = "simple-framebuffer";
++			reg = <0 0xff370000 0 0xc90000>;
++			width = <720>;
++			height = <1280>;
++			stride = <(736 * 4)>;
++			format = "a8r8g8b8";
++		};
++	};
++
++	/* DRAM banks as reported by LK (atag,mem) */
++	memory@40000000 {
++		device_type = "memory";
++		reg = <0 0x40000000 0 0x60000000>,
++		      <0 0xa0000000 0 0x1ffc0000>,
++		      <0 0xc0000000 0 0x40000000>;
++	};
++
++	reserved-memory {
++		ramoops@43f10000 {
++			compatible = "ramoops";
++			reg = <0x0 0x43f10000 0x0 0x000e0000>;
++			no-map;
++
++			record-size = <0x00080000>;
++			console-size = <0x00010000>;
++			ftrace-size  = <0x00020000>;
++			pmsg-size    = <0x00010000>;
++		};
++
++		fb_mem: memory@ff370000 {
++			reg = <0 0xff370000 0 0xc90000>;
++			no-map;
++		};
++	};
++};
++
++/* Only the boot CPU for bring-up; secondary cores need firmware/SMP work */
++/delete-node/ &cpu1;
++/delete-node/ &cpu2;
++/delete-node/ &cpu3;
++
++&mmc0 {
++	status = "okay";
++
++	vmmc-supply = <&mt6328_vemc33_reg>;
++	vqmmc-supply = <&mt6328_vio18_reg>;
++
++	bus-width = <8>;
++	max-frequency = <200000000>;
++	cap-mmc-highspeed;
++	mmc-ddr-1_8v;
++	mmc-hs200-1_8v;
++	mmc-hs400-1_8v;
++	non-removable;
++
++	mediatek,hs200-cmd-int-delay = <11>;
++	mediatek,hs400-cmd-int-delay = <6>;
++	mediatek,hs400-cmd-resp-sel-rising;
++	mediatek,hs400-ds-dly3 = <10>;
++	mediatek,latch-ck = <1>;
++};
++
++&pwrap {
++	status = "okay";
++};
++
++&spm {
++	/delete-node/ power-domain@MT6735_POWER_DOMAIN_VEN;
++};
++
++&usb2 {
++	status = "okay";
++	dr_mode = "peripheral";
++
++	usb_con: connector {
++		compatible = "usb-b-connector";
++		type = "micro";
++	};
++};
++
++&usb2phy {
++	status = "okay";
++};
