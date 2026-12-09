@@ -42,9 +42,9 @@ index 0000000..9e38794
 +		zimage64,cmdline-override = "console=tty0 ignore_loglevel clk_ignore_unused pd_ignore_unused regulator_ignore_unused PMOS_NO_OUTPUT_REDIRECT pmos.debug-shell";
 +
 +		/* Framebuffer set up by stock LK (atag,videolfb): 720x1280, 736 px virtual width */
-+		framebuffer: framebuffer@ff370000 {
++		framebuffer: framebuffer@ff708000 {
 +			compatible = "simple-framebuffer";
-+			reg = <0 0xff370000 0 0xc90000>;
++			reg = <0 0xff708000 0 0x398000>;	/* LK frame 1: the one the panel scans */
 +			width = <720>;
 +			height = <1280>;
 +			stride = <(736 * 4)>;
