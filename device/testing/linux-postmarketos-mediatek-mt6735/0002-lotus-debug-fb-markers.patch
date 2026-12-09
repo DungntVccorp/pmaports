@@ -1,6 +1,6 @@
 --- a/arch/arm64/kernel/setup.c
 +++ b/arch/arm64/kernel/setup.c
-@@ -278,6 +278,26 @@
+@@ -278,6 +278,45 @@
  	return __cpu_logical_map[cpu];
  }
  
@@ -24,18 +24,39 @@
 +	}
 +}
 +
++/*
++ * Lotus S3 bring-up: stock LK leaves the MediaTek TOPRGU watchdog armed and the
++ * mainline mtk_wdt driver only probes much later (device initcall), so turn the
++ * watchdog off right away (same register sequence as mtk_wdt_stop()).
++ */
++static void __init lotus_wdt_off(void)
++{
++	void __iomem *wdt = early_ioremap(0x10212000UL, 0x1000);
++	u32 reg;
++
++	if (!wdt)
++		return;
++	reg = readl(wdt);
++	reg &= ~BIT(0);			/* WDT_MODE_EN */
++	reg |= 0x22000000;		/* WDT_MODE_KEY */
++	writel(reg, wdt);
++	early_iounmap(wdt, 0x1000);
++}
++
  void __init __no_sanitize_address setup_arch(char **cmdline_p)
  {
  	setup_initial_init_mm(_text, _etext, _edata, _end);
-@@ -288,6 +308,7 @@
+@@ -288,6 +327,9 @@
  
  	early_fixmap_init();
  	early_ioremap_init();
 +	lotus_mark_early(200, 0xffffff00);	/* yellow: MMU on, setup_arch */
++	lotus_wdt_off();
++	lotus_mark_early(300, 0xff006000);	/* dark green: LK watchdog disabled */
  
  	setup_machine_fdt(__fdt_pointer);
  
-@@ -340,6 +361,8 @@
+@@ -340,6 +382,8 @@
  
  	if (acpi_disabled)
  		unflatten_device_tree();
