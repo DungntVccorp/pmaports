@@ -3,7 +3,7 @@ maintainer="Yassine Oudjana (Tooniis) <y.oudjana@protonmail.com>"
 _flavor="postmarketos-mediatek-mt6735"
 pkgname=linux-$_flavor
 pkgver=7.0.10
-pkgrel=11
+pkgrel=13
 pkgdesc="Linux kernel with patches for devices with the MediaTek MT6735 SoC"
 arch="aarch64"
 _carch="arm64"
@@ -77,5 +77,5 @@ sha512sums="
 fe5fd5b551882c8759b6e122e6a5b170b376818bc38e09341082f286076e951c9ac64215cd0c047e377adc6d956d8fb62023d8bf18aa9f2e5f245483704c0a38  linux-v7.0.10-mt6735.tar.gz
 f9a807913249f9cbdeb13add94929f3dec44c5ae07bcea866fdc2804b6f05205d469186fb572b4adb6f68780feb8381eeafa015c870ad14ae696ed70e817a42a  config-postmarketos-mediatek-mt6735.aarch64
 6990668339ad560e596eeda806ebf91097cfcd0b68c16ab65e7cce7e8bbf496328f91e2f078a87523ac6326c826b8378cb1db03db64565bc53ccc4243f0dfe66  0001-arm64-dts-mediatek-add-vnpt-lotuss3.patch
-e68067a823b45374058c9bddedb8860e835dc9ab522f6f5004a150cc7521bc431edd6c3df627f4a9a3b03bab38a27e223dbb65be1925e77cf113ea52f7e92cfc  0002-lotus-debug-fb-markers.patch
+826590cf6f63b8d1dcc3682d43f78a2ce3ee2c0ac7e9c47f2c559b3fe5b1c83b5d1435a569b74c671c8a0242f24310e339360ab3d561120148b90cb18d8b914f  0002-lotus-debug-fb-markers.patch
 "
