@@ -65,6 +65,19 @@
  
  	bootmem_init();
  
+--- a/crypto/jitterentropy-kcapi.c
++++ b/crypto/jitterentropy-kcapi.c
+@@ -330,6 +330,10 @@
+ 	struct crypto_shash *tfm;
+ 	int ret = 0;
+ 
++	/* TEMP Lotus S3: jent_mod_init hangs on this SoC, skip it */
++	pr_warn("lotus: jitterentropy init skipped\n");
++	return 0;
++
+ 	jent_testing_init();
+ 
+ 	tfm = crypto_alloc_shash(JENT_CONDITIONING_HASH, 0, 0);
 --- a/init/main.c
 +++ b/init/main.c
 @@ -116,6 +116,7 @@
@@ -186,15 +199,17 @@
  	/* Do the rest non-__init'ed, we're now alive */
  	rest_init();
  
-@@ -1378,6 +1434,7 @@
+@@ -1374,6 +1430,9 @@
+ 	char msgbuf[64];
+ 	int ret;
+ 
++	lotus_bits(1040, ++lotus_initcall_nr);	/* row 1: initcall number */
++	lotus_bits(1060, (unsigned int)(jiffies_64 - INITIAL_JIFFIES));	/* row 2: timer ticks since boot */
++	lotus_bits(1080, (unsigned int)(get_cycles() >> 20));	/* row 3: arch counter */
+ 	if (initcall_blacklisted(fn))
  		return -EPERM;
  
- 	do_trace_initcall_start(fn);
-+	lotus_bits(1040, ++lotus_initcall_nr);
- 	ret = fn();
- 	do_trace_initcall_finish(fn, ret);
- 
-@@ -1603,6 +1660,8 @@
+@@ -1603,6 +1662,8 @@
  
  	do_sysctl_args();
  
@@ -203,11 +218,13 @@
  	if (ramdisk_execute_command) {
  		ret = run_init_process(ramdisk_execute_command);
  		if (!ret)
-@@ -1688,6 +1747,7 @@
+@@ -1688,6 +1749,9 @@
  	padata_init();
  	page_alloc_init_late();
  
 +	lotus_band(880, 0xff8000ff);	/* purple: initcalls (do_basic_setup) start */
++	/* bootimg cmdline reached kernel? green = yes, red = no */
++	lotus_band(990, strstr(boot_command_line, "initcall_blacklist") ? 0xff00ff00 : 0xffff0000);
  	do_basic_setup();
  
  	kunit_run_all_tests();
