@@ -3,7 +3,7 @@ maintainer="Yassine Oudjana (Tooniis) <y.oudjana@protonmail.com>"
 _flavor="postmarketos-mediatek-mt6735"
 pkgname=linux-$_flavor
 pkgver=7.0.10
-pkgrel=14
+pkgrel=15
 pkgdesc="Linux kernel with patches for devices with the MediaTek MT6735 SoC"
 arch="aarch64"
 _carch="arm64"
@@ -38,7 +38,6 @@ source="
 	linux-$_tag.tar.gz::$url/-/archive/$_tag/linux-$_tag.tar.gz
 	config-$_flavor.$arch
 	0001-arm64-dts-mediatek-add-vnpt-lotuss3.patch
-	0002-lotus-debug-fb-markers.patch
 "
 builddir="$srcdir/linux-$_tag"
 
@@ -66,16 +65,12 @@ package() {
 	install -Dm644 "$builddir"/arch/"$_carch"/boot/Image.gz \
 		"$pkgdir"/boot/vmlinuz
 
-	# TEMP (Lotus S3 bring-up): keep System.map to decode initcall markers
-	install -Dm644 "$builddir"/System.map "$pkgdir"/boot/System.map
-
 	install -D "$builddir"/include/config/kernel.release \
 		"$pkgdir"/usr/share/kernel/"$_flavor"/kernel.release
 }
 
 sha512sums="
 fe5fd5b551882c8759b6e122e6a5b170b376818bc38e09341082f286076e951c9ac64215cd0c047e377adc6d956d8fb62023d8bf18aa9f2e5f245483704c0a38  linux-v7.0.10-mt6735.tar.gz
-98a719ddd27493de5dc12d152b2c0b118b85bfae195d590f94fd6fc9cb264d447e0dfb4a463943778a54d16391eb291d294c8a63ad853e0c8ff5a63282b5de05  config-postmarketos-mediatek-mt6735.aarch64
-6990668339ad560e596eeda806ebf91097cfcd0b68c16ab65e7cce7e8bbf496328f91e2f078a87523ac6326c826b8378cb1db03db64565bc53ccc4243f0dfe66  0001-arm64-dts-mediatek-add-vnpt-lotuss3.patch
-826590cf6f63b8d1dcc3682d43f78a2ce3ee2c0ac7e9c47f2c559b3fe5b1c83b5d1435a569b74c671c8a0242f24310e339360ab3d561120148b90cb18d8b914f  0002-lotus-debug-fb-markers.patch
+0c23c35043a9b1f0b087caf122a38377db5f403a55d622b690b2db27a2449feac69cce34fabcb3b21f5a46a1ffd6984dba544b213309aa7255295ef716016a8b  config-postmarketos-mediatek-mt6735.aarch64
+3b2c678a16162c753cb2618d6a229584a1fcf5e21bdbae4b33cc3fcc7db7c8e36104eec842585bfa9107f0da325d48e6a4f2794828007cb3b0c9c652a9753dc6  0001-arm64-dts-mediatek-add-vnpt-lotuss3.patch
 "
