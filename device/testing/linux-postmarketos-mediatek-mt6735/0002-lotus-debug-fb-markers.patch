@@ -89,12 +89,10 @@
  
  static int kernel_init(void *);
  
-@@ -1003,9 +1005,147 @@
+@@ -1003,6 +1005,145 @@
  		pr_notice("%s%s\n", KERNEL_CMDLINE_PREFIX, cmdline);
  }
  
--asmlinkage __visible __init __no_sanitize_address __noreturn __no_stack_protector
--void start_kernel(void)
 +/*
 + * Lotus S3 bring-up markers (no serial port): paint into all 3 LK framebuffers
 + * at 0xff370000 (720x1280, stride 2944). Bands mark start_kernel milestones,
@@ -105,7 +103,7 @@
 +static unsigned int lotus_initcall_nr;
 +
 +static void lotus_band(unsigned int y, u32 color)
- {
++{
 +	unsigned long i, f;
 +
 +	if (!lotus_fbp)
@@ -234,12 +232,10 @@
 +	lotus_line(1184, tmp);
 +}
 +
-+
-+{
- 	char *command_line;
- 	char *after_dashes;
- 
-@@ -1067,6 +1207,7 @@
+ asmlinkage __visible __init __no_sanitize_address __noreturn __no_stack_protector
+ void start_kernel(void)
+ {
+@@ -1067,6 +1208,7 @@
  	sort_main_extable();
  	trap_init();
  	mm_core_init();
@@ -247,7 +243,7 @@
  	maple_tree_init();
  	poking_init();
  	ftrace_init();
-@@ -1080,6 +1221,7 @@
+@@ -1080,6 +1222,7 @@
  	 * time - but meanwhile we still have a functioning scheduler.
  	 */
  	sched_init();
@@ -255,7 +251,7 @@
  
  	if (WARN(!irqs_disabled(),
  		 "Interrupts were enabled *very* early, fixing it\n"))
-@@ -1112,6 +1254,7 @@
+@@ -1112,6 +1255,7 @@
  	/* init some links before init_ISA_irqs() */
  	early_irq_init();
  	init_IRQ();
@@ -263,7 +259,7 @@
  	tick_init();
  	rcu_init_nohz();
  	timers_init();
-@@ -1120,6 +1263,8 @@
+@@ -1120,6 +1264,8 @@
  	softirq_init();
  	timekeeping_init();
  	time_init();
@@ -272,7 +268,7 @@
  
  	/* This must be after timekeeping is initialized */
  	random_init();
-@@ -1144,6 +1289,7 @@
+@@ -1144,6 +1290,7 @@
  	 * this. But we do want output early, in case something goes wrong.
  	 */
  	console_init();
@@ -280,7 +276,7 @@
  	if (panic_later)
  		panic("Too many boot %s vars at `%s'", panic_later,
  		      panic_param);
-@@ -1173,6 +1319,7 @@
+@@ -1173,6 +1320,7 @@
  		late_time_init();
  	sched_clock_init();
  	calibrate_delay();
@@ -288,7 +284,7 @@
  
  	arch_cpu_finalize_init();
  
-@@ -1205,6 +1352,7 @@
+@@ -1205,6 +1353,7 @@
  	arch_post_acpi_subsys_init();
  	kcsan_init();
  
@@ -296,7 +292,7 @@
  	/* Do the rest non-__init'ed, we're now alive */
  	rest_init();
  
-@@ -1374,6 +1522,7 @@
+@@ -1374,6 +1523,7 @@
  	char msgbuf[64];
  	int ret;
  
@@ -304,7 +300,7 @@
  	if (initcall_blacklisted(fn))
  		return -EPERM;
  
-@@ -1603,6 +1752,8 @@
+@@ -1603,6 +1753,8 @@
  
  	do_sysctl_args();
  
@@ -313,7 +309,7 @@
  	if (ramdisk_execute_command) {
  		ret = run_init_process(ramdisk_execute_command);
  		if (!ret)
-@@ -1688,6 +1839,10 @@
+@@ -1688,6 +1840,10 @@
  	padata_init();
  	page_alloc_init_late();
  
