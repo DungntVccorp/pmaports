@@ -1,6 +1,6 @@
 --- a/arch/arm64/kernel/setup.c
 +++ b/arch/arm64/kernel/setup.c
-@@ -278,6 +278,70 @@
+@@ -278,6 +278,88 @@
  	return __cpu_logical_map[cpu];
  }
  
@@ -49,6 +49,24 @@
 + * udelay() spins forever. Enable it now: 26 MHz input, DIV2 -> 13 MHz, ENABLE.
 + * Returns the ctrl value read back.
 + */
++/* y=100: frame 0 red, frame 1 green, frame 2 blue -> shows which frame the panel scans */
++static void __init lotus_frame_id(void)
++{
++	static const u32 col[3] = { 0xffff0000, 0xff00ff00, 0xff0000ff };
++	unsigned long i, len = 40 * LOTUS_STRIDE;
++	int f;
++
++	for (f = 0; f < 3; f++) {
++		u32 __iomem *p = early_ioremap(LOTUS_FB + f * LOTUS_FRAME + 100 * LOTUS_STRIDE, len);
++
++		if (!p)
++			continue;
++		for (i = 0; i < len / 4; i++)
++			writel_relaxed(col[f], p + i);
++		early_iounmap(p, len);
++	}
++}
++
 +static u32 __init lotus_cpux_on(void)
 +{
 +	void __iomem *base = early_ioremap(0x10200000UL, 0x1000);
@@ -71,13 +89,14 @@
  void __init __no_sanitize_address setup_arch(char **cmdline_p)
  {
  	setup_initial_init_mm(_text, _etext, _edata, _end);
-@@ -288,7 +352,22 @@
+@@ -288,7 +370,23 @@
  
  	early_fixmap_init();
  	early_ioremap_init();
 +	lotus_mark_early(200, 0xffffff00);	/* yellow: MMU on, setup_arch */
 +	lotus_wdt_off();
 +	lotus_mark_early(300, 0xff006000);	/* dark green: LK watchdog disabled */
++	lotus_frame_id();
 +	{
 +		u32 cx = lotus_cpux_on();
 +		u64 c1 = read_sysreg(cntvct_el0), c2;
@@ -94,7 +113,7 @@
  	setup_machine_fdt(__fdt_pointer);
  
  	/*
-@@ -340,6 +419,8 @@
+@@ -340,6 +438,8 @@
  
  	if (acpi_disabled)
  		unflatten_device_tree();
@@ -330,15 +349,7 @@
  	/* Do the rest non-__init'ed, we're now alive */
  	rest_init();
  
-@@ -1374,6 +1523,7 @@
- 	char msgbuf[64];
- 	int ret;
- 
-+	lotus_status(fn);
- 	if (initcall_blacklisted(fn))
- 		return -EPERM;
- 
-@@ -1603,6 +1753,8 @@
+@@ -1603,6 +1752,8 @@
  
  	do_sysctl_args();
  
@@ -347,14 +358,11 @@
  	if (ramdisk_execute_command) {
  		ret = run_init_process(ramdisk_execute_command);
  		if (!ret)
-@@ -1688,6 +1840,10 @@
+@@ -1688,6 +1839,7 @@
  	padata_init();
  	page_alloc_init_late();
  
 +	lotus_band(880, 0xff8000ff);	/* purple: initcalls (do_basic_setup) start */
-+	/* show the command line the kernel actually got (overwrites the top bands) */
-+	lotus_text(0, boot_command_line, 18);
-+	lotus_timer_info("I", 912);
  	do_basic_setup();
  
  	kunit_run_all_tests();
