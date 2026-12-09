@@ -80,15 +80,16 @@
  	tfm = crypto_alloc_shash(JENT_CONDITIONING_HASH, 0, 0);
 --- a/init/main.c
 +++ b/init/main.c
-@@ -116,6 +116,7 @@
+@@ -116,6 +116,8 @@
  #include <trace/events/initcall.h>
  
  #include <kunit/test.h>
 +#include <linux/io.h>
++#include <linux/font.h>
  
  static int kernel_init(void *);
  
-@@ -1003,6 +1004,54 @@
+@@ -1003,6 +1005,100 @@
  		pr_notice("%s%s\n", KERNEL_CMDLINE_PREFIX, cmdline);
  }
  
@@ -140,10 +141,56 @@
 +	wmb();
 +}
 +
++/* 2x-scaled VGA 8x16 text: 45 columns, 32-pixel lines, white on black. */
++static void lotus_text(unsigned int y0, const char *s, unsigned int maxlines)
++{
++	const u8 *fd = font_vga_8x16.data;
++	unsigned int col = 0, line = 0, f, r, x;
++
++	if (!lotus_fbp)
++		return;
++	for (; *s && line < maxlines; s++) {
++		unsigned char ch = *s;
++
++		for (f = 0; f < 3; f++) {
++			for (r = 0; r < 32; r++) {
++				u8 bits = fd[ch * 16 + r / 2];
++				u32 __iomem *row = lotus_fbp +
++					(f * 0x398000UL + (y0 + line * 32 + r) * 2944UL) / 4 + col * 16;
++
++				for (x = 0; x < 16; x++)
++					writel_relaxed((bits & (0x80 >> (x / 2))) ? 0xffffffff : 0xff000000,
++						       row + x);
++			}
++		}
++		if (++col == 45) {
++			col = 0;
++			line++;
++		}
++	}
++	wmb();
++}
++
++/* Two status lines at y=1040: initcall number, jiffies since boot, counter; function name. */
++static void lotus_status(void *fn)
++{
++	char tmp[96], line[48];
++
++	lotus_initcall_nr++;
++	scnprintf(tmp, sizeof(tmp), "#%u j=%lu c=%lu", lotus_initcall_nr,
++		  (unsigned long)(jiffies_64 - INITIAL_JIFFIES),
++		  (unsigned long)(get_cycles() >> 20));
++	scnprintf(line, sizeof(line), "%-45.45s", tmp);
++	lotus_text(1040, line, 1);
++	scnprintf(tmp, sizeof(tmp), "%ps", fn);
++	scnprintf(line, sizeof(line), "%-45.45s", tmp);
++	lotus_text(1080, line, 1);
++}
++
  asmlinkage __visible __init __no_sanitize_address __noreturn __no_stack_protector
  void start_kernel(void)
  {
-@@ -1067,6 +1116,7 @@
+@@ -1067,6 +1163,7 @@
  	sort_main_extable();
  	trap_init();
  	mm_core_init();
@@ -151,7 +198,7 @@
  	maple_tree_init();
  	poking_init();
  	ftrace_init();
-@@ -1080,6 +1130,7 @@
+@@ -1080,6 +1177,7 @@
  	 * time - but meanwhile we still have a functioning scheduler.
  	 */
  	sched_init();
@@ -159,7 +206,7 @@
  
  	if (WARN(!irqs_disabled(),
  		 "Interrupts were enabled *very* early, fixing it\n"))
-@@ -1112,6 +1163,7 @@
+@@ -1112,6 +1210,7 @@
  	/* init some links before init_ISA_irqs() */
  	early_irq_init();
  	init_IRQ();
@@ -167,7 +214,7 @@
  	tick_init();
  	rcu_init_nohz();
  	timers_init();
-@@ -1120,6 +1172,7 @@
+@@ -1120,6 +1219,7 @@
  	softirq_init();
  	timekeeping_init();
  	time_init();
@@ -175,7 +222,7 @@
  
  	/* This must be after timekeeping is initialized */
  	random_init();
-@@ -1144,6 +1197,7 @@
+@@ -1144,6 +1244,7 @@
  	 * this. But we do want output early, in case something goes wrong.
  	 */
  	console_init();
@@ -183,7 +230,7 @@
  	if (panic_later)
  		panic("Too many boot %s vars at `%s'", panic_later,
  		      panic_param);
-@@ -1173,6 +1227,7 @@
+@@ -1173,6 +1274,7 @@
  		late_time_init();
  	sched_clock_init();
  	calibrate_delay();
@@ -191,7 +238,7 @@
  
  	arch_cpu_finalize_init();
  
-@@ -1205,6 +1260,7 @@
+@@ -1205,6 +1307,7 @@
  	arch_post_acpi_subsys_init();
  	kcsan_init();
  
@@ -199,17 +246,15 @@
  	/* Do the rest non-__init'ed, we're now alive */
  	rest_init();
  
-@@ -1374,6 +1430,9 @@
+@@ -1374,6 +1477,7 @@
  	char msgbuf[64];
  	int ret;
  
-+	lotus_bits(1040, ++lotus_initcall_nr);	/* row 1: initcall number */
-+	lotus_bits(1060, (unsigned int)(jiffies_64 - INITIAL_JIFFIES));	/* row 2: timer ticks since boot */
-+	lotus_bits(1080, (unsigned int)(get_cycles() >> 20));	/* row 3: arch counter */
++	lotus_status(fn);
  	if (initcall_blacklisted(fn))
  		return -EPERM;
  
-@@ -1603,6 +1662,8 @@
+@@ -1603,6 +1707,8 @@
  
  	do_sysctl_args();
  
@@ -218,13 +263,15 @@
  	if (ramdisk_execute_command) {
  		ret = run_init_process(ramdisk_execute_command);
  		if (!ret)
-@@ -1688,6 +1749,9 @@
+@@ -1688,6 +1794,11 @@
  	padata_init();
  	page_alloc_init_late();
  
 +	lotus_band(880, 0xff8000ff);	/* purple: initcalls (do_basic_setup) start */
 +	/* bootimg cmdline reached kernel? green = yes, red = no */
 +	lotus_band(990, strstr(boot_command_line, "initcall_blacklist") ? 0xff00ff00 : 0xffff0000);
++	/* show the command line the kernel actually got (overwrites the top bands) */
++	lotus_text(0, boot_command_line, 28);
  	do_basic_setup();
  
  	kunit_run_all_tests();
