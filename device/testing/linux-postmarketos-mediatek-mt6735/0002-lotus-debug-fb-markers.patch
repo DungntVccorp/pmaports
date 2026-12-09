@@ -1,6 +1,6 @@
 --- a/arch/arm64/kernel/setup.c
 +++ b/arch/arm64/kernel/setup.c
-@@ -278,6 +278,45 @@
+@@ -278,6 +278,70 @@
  	return __cpu_logical_map[cpu];
  }
  
@@ -43,20 +43,58 @@
 +	early_iounmap(wdt, 0x1000);
 +}
 +
++/*
++ * Lotus S3 bring-up: the arch counter is fed by the CPUXGPT block, which nobody
++ * has enabled at this point (CPUX global ctrl reads 0, counter frozen), so every
++ * udelay() spins forever. Enable it now: 26 MHz input, DIV2 -> 13 MHz, ENABLE.
++ * Returns the ctrl value read back.
++ */
++static u32 __init lotus_cpux_on(void)
++{
++	void __iomem *base = early_ioremap(0x10200000UL, 0x1000);
++	u32 v;
++
++	if (!base)
++		return 0xdeadbeef;
++	writel(0, base + 0x674);		/* index: global ctrl */
++	v = readl(base + 0x670);
++	v &= ~GENMASK(10, 8);
++	v |= BIT(9) | BIT(0);			/* DIV2 | ENABLE */
++	writel(0, base + 0x674);
++	writel(v, base + 0x670);
++	writel(0, base + 0x674);
++	v = readl(base + 0x670);
++	early_iounmap(base, 0x1000);
++	return v;
++}
++
  void __init __no_sanitize_address setup_arch(char **cmdline_p)
  {
  	setup_initial_init_mm(_text, _etext, _edata, _end);
-@@ -288,6 +327,9 @@
+@@ -288,7 +352,22 @@
  
  	early_fixmap_init();
  	early_ioremap_init();
 +	lotus_mark_early(200, 0xffffff00);	/* yellow: MMU on, setup_arch */
 +	lotus_wdt_off();
 +	lotus_mark_early(300, 0xff006000);	/* dark green: LK watchdog disabled */
++	{
++		u32 cx = lotus_cpux_on();
++		u64 c1 = read_sysreg(cntvct_el0), c2;
++		int i;
  
++		for (i = 0; i < 1000000; i++)
++			cpu_relax();
++		c2 = read_sysreg(cntvct_el0);
++		/* y=250: green = CPUX enable bit stuck, red = not; y=350: white = counter now moving, magenta = frozen */
++		lotus_mark_early(250, (cx & 1) ? 0xff00ff00 : 0xffff0000);
++		lotus_mark_early(350, c2 != c1 ? 0xffffffff : 0xffff00ff);
++	}
++
  	setup_machine_fdt(__fdt_pointer);
  
-@@ -340,6 +382,8 @@
+ 	/*
+@@ -340,6 +419,8 @@
  
  	if (acpi_disabled)
  		unflatten_device_tree();
