@@ -54,36 +54,139 @@
  
  static int kernel_init(void *);
  
-@@ -1569,6 +1570,23 @@
- 	free_initmem_default(POISON_FREE_INITMEM);
+@@ -1003,6 +1004,54 @@
+ 		pr_notice("%s%s\n", KERNEL_CMDLINE_PREFIX, cmdline);
  }
  
-+/* Lotus S3 bring-up marker: magenta band right before running /init. */
-+static noinline void lotus_mark_late(unsigned int y, u32 color)
++/*
++ * Lotus S3 bring-up markers (no serial port): paint into all 3 LK framebuffers
++ * at 0xff370000 (720x1280, stride 2944). Bands mark start_kernel milestones,
++ * a row of 16 blocks (white=1, dark blue=0, MSB left) shows the number of the
++ * initcall currently running.
++ */
++static u32 __iomem *lotus_fbp;
++static unsigned int lotus_initcall_nr;
++
++static void lotus_band(unsigned int y, u32 color)
 +{
-+	unsigned long i, len = 40 * 2944UL;
-+	int f;
++	unsigned long i, f;
 +
++	if (!lotus_fbp)
++		lotus_fbp = ioremap(0xff370000UL, 3 * 0x398000UL);
++	if (!lotus_fbp)
++		return;
 +	for (f = 0; f < 3; f++) {
-+		u32 __iomem *p = ioremap(0xff370000UL + f * 0x398000UL + y * 2944UL, len);
++		u32 __iomem *p = lotus_fbp + (f * 0x398000UL + y * 2944UL) / 4;
 +
-+		if (!p)
-+			continue;
-+		for (i = 0; i < len / 4; i++)
++		for (i = 0; i < 40 * 2944UL / 4; i++)
 +			writel_relaxed(color, p + i);
-+		iounmap(p);
 +	}
++	wmb();
 +}
 +
- static int __ref kernel_init(void *unused)
++static void lotus_bits(unsigned int y, unsigned int v)
++{
++	unsigned long f, r, x;
++
++	if (!lotus_fbp)
++		return;
++	for (f = 0; f < 3; f++) {
++		for (r = 0; r < 16; r++) {
++			u32 __iomem *row = lotus_fbp + (f * 0x398000UL + (y + r) * 2944UL) / 4;
++
++			for (x = 0; x < 720; x++) {
++				unsigned long b = x / 45;
++				u32 c = (x % 45 < 4) ? 0xff000000 :
++					((v >> (15 - b)) & 1) ? 0xffffffff : 0xff0000a0;
++
++				writel_relaxed(c, row + x);
++			}
++		}
++	}
++	wmb();
++}
++
+ asmlinkage __visible __init __no_sanitize_address __noreturn __no_stack_protector
+ void start_kernel(void)
  {
- 	int ret;
-@@ -1602,6 +1620,8 @@
- 	rcu_end_inkernel_boot();
+@@ -1067,6 +1116,7 @@
+ 	sort_main_extable();
+ 	trap_init();
+ 	mm_core_init();
++	lotus_band(460, 0xff00ff00);	/* green: mm_core_init done */
+ 	maple_tree_init();
+ 	poking_init();
+ 	ftrace_init();
+@@ -1080,6 +1130,7 @@
+ 	 * time - but meanwhile we still have a functioning scheduler.
+ 	 */
+ 	sched_init();
++	lotus_band(520, 0xff0000ff);	/* blue: sched_init done */
+ 
+ 	if (WARN(!irqs_disabled(),
+ 		 "Interrupts were enabled *very* early, fixing it\n"))
+@@ -1112,6 +1163,7 @@
+ 	/* init some links before init_ISA_irqs() */
+ 	early_irq_init();
+ 	init_IRQ();
++	lotus_band(580, 0xffffffff);	/* white: init_IRQ done */
+ 	tick_init();
+ 	rcu_init_nohz();
+ 	timers_init();
+@@ -1120,6 +1172,7 @@
+ 	softirq_init();
+ 	timekeeping_init();
+ 	time_init();
++	lotus_band(640, 0xffff8000);	/* orange: time_init done */
+ 
+ 	/* This must be after timekeeping is initialized */
+ 	random_init();
+@@ -1144,6 +1197,7 @@
+ 	 * this. But we do want output early, in case something goes wrong.
+ 	 */
+ 	console_init();
++	lotus_band(700, 0xffff0000);	/* red: console_init done */
+ 	if (panic_later)
+ 		panic("Too many boot %s vars at `%s'", panic_later,
+ 		      panic_param);
+@@ -1173,6 +1227,7 @@
+ 		late_time_init();
+ 	sched_clock_init();
+ 	calibrate_delay();
++	lotus_band(760, 0xff808080);	/* gray: calibrate_delay done (timer ticks) */
+ 
+ 	arch_cpu_finalize_init();
+ 
+@@ -1205,6 +1260,7 @@
+ 	arch_post_acpi_subsys_init();
+ 	kcsan_init();
+ 
++	lotus_band(820, 0xffff80c0);	/* pink: about to rest_init */
+ 	/* Do the rest non-__init'ed, we're now alive */
+ 	rest_init();
+ 
+@@ -1378,6 +1434,7 @@
+ 		return -EPERM;
+ 
+ 	do_trace_initcall_start(fn);
++	lotus_bits(1040, ++lotus_initcall_nr);
+ 	ret = fn();
+ 	do_trace_initcall_finish(fn, ret);
+ 
+@@ -1603,6 +1660,8 @@
  
  	do_sysctl_args();
-+
-+	lotus_mark_late(600, 0xffff00ff);
  
++	lotus_band(940, 0xffff00ff);	/* magenta: about to run /init */
++
  	if (ramdisk_execute_command) {
  		ret = run_init_process(ramdisk_execute_command);
+ 		if (!ret)
+@@ -1688,6 +1747,7 @@
+ 	padata_init();
+ 	page_alloc_init_late();
+ 
++	lotus_band(880, 0xff8000ff);	/* purple: initcalls (do_basic_setup) start */
+ 	do_basic_setup();
+ 
+ 	kunit_run_all_tests();
