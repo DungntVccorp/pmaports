@@ -1,0 +1,23 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nura-builder <builder@localhost>
+Date: Thu, 10 Dec 2026 15:02:49 +0000
+Subject: [PATCH 2/3] mfd: mt6397: add mt6328-charger cell
+
+---
+ drivers/mfd/mt6397-core.c | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/drivers/mfd/mt6397-core.c b/drivers/mfd/mt6397-core.c
+index 3e58d07..2b6d799 100644
+--- a/drivers/mfd/mt6397-core.c
++++ b/drivers/mfd/mt6397-core.c
+@@ -157,6 +157,9 @@ static const struct mfd_cell mt6328_devs[] = {
+ 		.num_resources = ARRAY_SIZE(mt6328_keys_resources),
+ 		.resources = mt6328_keys_resources,
+ 		.of_compatible = "mediatek,mt6328-keys"
++	}, {
++		.name = "mt6328-charger",
++		.of_compatible = "mediatek,mt6328-charger"
+ 	},
+ };
+ 
