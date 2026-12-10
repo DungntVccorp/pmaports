@@ -3,7 +3,7 @@ maintainer="Yassine Oudjana (Tooniis) <y.oudjana@protonmail.com>"
 _flavor="postmarketos-mediatek-mt6735"
 pkgname=linux-$_flavor
 pkgver=7.0.10
-pkgrel=16
+pkgrel=17
 pkgdesc="Linux kernel with patches for devices with the MediaTek MT6735 SoC"
 arch="aarch64"
 _carch="arm64"
@@ -71,6 +71,6 @@ package() {
 
 sha512sums="
 fe5fd5b551882c8759b6e122e6a5b170b376818bc38e09341082f286076e951c9ac64215cd0c047e377adc6d956d8fb62023d8bf18aa9f2e5f245483704c0a38  linux-v7.0.10-mt6735.tar.gz
-c56c6ed16f857f2bf92fec5db91e7fd3032f830085698814c27ce4359e9360a8570595b0d576ea35f4a5c5b35b1d936bb25bd1d1573d237c63bc8ff4017fae70  config-postmarketos-mediatek-mt6735.aarch64
-3b2c678a16162c753cb2618d6a229584a1fcf5e21bdbae4b33cc3fcc7db7c8e36104eec842585bfa9107f0da325d48e6a4f2794828007cb3b0c9c652a9753dc6  0001-arm64-dts-mediatek-add-vnpt-lotuss3.patch
+a73a52fab6eaee3f90961755ce327bf4028ccb09c771bbbe77b761a9297138bc78352e33a3578b711dffd8b97d78fbda5993c375d8cafc32261ba685f068b1c6  config-postmarketos-mediatek-mt6735.aarch64
+0b08afb06bfca75bc7e949c0736b5601b082b9cd0d83e8623d0ad665a0a221194181e84ebd766f2ce64844dd6eacbcfb93d9f6a16d13dd1512bdc6e9681d0818  0001-arm64-dts-mediatek-add-vnpt-lotuss3.patch
 "

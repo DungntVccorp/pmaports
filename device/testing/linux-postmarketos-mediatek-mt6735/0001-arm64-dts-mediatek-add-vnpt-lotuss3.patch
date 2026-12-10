@@ -15,7 +15,7 @@ new file mode 100644
 index 0000000..9e38794
 --- /dev/null
 +++ b/arch/arm64/boot/dts/mediatek/mt6753-vnpt-lotuss3.dts
-@@ -0,0 +1,110 @@
+@@ -0,0 +1,124 @@
 +// SPDX-License-Identifier: BSD-3-Clause
 +/*
 + * VNPT Vivas Lotus S3 LTE (MT6753, MT6328 PMIC, 3 GB RAM, nt35521 720x1280 panel).
@@ -77,6 +77,13 @@ index 0000000..9e38794
 +			no-map;
 +		};
 +	};
++
++	/* LCD backlight enable: GPIO69 high = on, low = off (found by toggling; GPIO129/DISP_PWM does nothing) */
++	backlight: backlight {
++		compatible = "gpio-backlight";
++		gpios = <&pio 69 0>;	/* GPIO_ACTIVE_HIGH */
++		default-on;
++	};
 +};
 +
 +/* Only the boot CPU for bring-up; secondary cores need firmware/SMP work */
@@ -108,6 +115,13 @@ index 0000000..9e38794
 +&pwrap {
 +	status = "okay";
 +};
++
++/* Power key on the MT6328 PMIC; the Lotus has no home key */
++&mt6328_keys {
++	status = "okay";
++};
++
++/delete-node/ &mt6328_home;
 +
 +&spm {
 +	/delete-node/ power-domain@MT6735_POWER_DOMAIN_VEN;
