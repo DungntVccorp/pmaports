@@ -3,7 +3,7 @@ maintainer=""
 pkgname=device-vnpt-lotuss3
 pkgdesc="VNPT Lotus S3 LTE"
 pkgver=1
-pkgrel=2
+pkgrel=3
 url="https://postmarketos.org"
 license="MIT"
 arch="aarch64"
@@ -24,5 +24,5 @@ package() {
 	devicepkg_package $startdir $pkgname
 }
 sha512sums="
-a255e5488cbb3bb42258f7803539f0c1943cad143c0e9541f99bc6224a9008968e74414689369ffe0766016e51a100494d3bf515c026300e52ad709255e2feb2  deviceinfo
+1075a78be03202bea431f9bc67a09fc527a82043f51b349086f7e390bb8462be392dc2b066150ecade3119a071dd16e76c6c1f7d6b9f965eae216dc23a39f06e  deviceinfo
 "
