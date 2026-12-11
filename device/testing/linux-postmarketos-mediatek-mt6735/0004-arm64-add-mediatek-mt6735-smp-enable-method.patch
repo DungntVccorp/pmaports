@@ -1,0 +1,379 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nura-builder <builder@localhost>
+Date: Fri, 11 Dec 2026 13:57:10 +0000
+Subject: [PATCH 4/4] arm64: add mediatek,mt6735-smp enable method
+
+The stock MT6735/MT6753 trusted firmware records the PSCI CPU_ON entry point but does not
+power the core; the caller has to switch the core on through the SPM, as the vendor 3.18
+kernel did (mt_psci.c). Wrap the PSCI cpu_ops with the SPM MTCMOS sequences, bounded waits.
+---
+ arch/arm64/kernel/Makefile     |   3 +
+ arch/arm64/kernel/cpu_ops.c    |   6 +
+ arch/arm64/kernel/smp_mt6735.c | 323 +++++++++++++++++++++++++++++++++
+ 3 files changed, 332 insertions(+)
+ create mode 100644 arch/arm64/kernel/smp_mt6735.c
+
+diff --git a/arch/arm64/kernel/Makefile b/arch/arm64/kernel/Makefile
+index fe62710..5a91166 100644
+--- a/arch/arm64/kernel/Makefile
++++ b/arch/arm64/kernel/Makefile
+@@ -86,3 +86,6 @@ endif
+ 
+ # for cleaning
+ subdir- += vdso vdso32
++
++# MT6735/MT6753 secondary CPU power-up through the SPM
++obj-$(CONFIG_ARCH_MEDIATEK)		+= smp_mt6735.o
+diff --git a/arch/arm64/kernel/cpu_ops.c b/arch/arm64/kernel/cpu_ops.c
+index e133011..432c46b 100644
+--- a/arch/arm64/kernel/cpu_ops.c
++++ b/arch/arm64/kernel/cpu_ops.c
+@@ -15,6 +15,9 @@
+ #include <asm/smp_plat.h>
+ 
+ extern const struct cpu_operations smp_spin_table_ops;
++#ifdef CONFIG_ARCH_MEDIATEK
++extern const struct cpu_operations mt6735_smp_ops;
++#endif
+ #ifdef CONFIG_ARM64_ACPI_PARKING_PROTOCOL
+ extern const struct cpu_operations acpi_parking_protocol_ops;
+ #endif
+@@ -25,6 +28,9 @@ static const struct cpu_operations *cpu_ops[NR_CPUS] __ro_after_init;
+ static const struct cpu_operations *const dt_supported_cpu_ops[] __initconst = {
+ 	&smp_spin_table_ops,
+ 	&cpu_psci_ops,
++#ifdef CONFIG_ARCH_MEDIATEK
++	&mt6735_smp_ops,
++#endif
+ 	NULL,
+ };
+ 
+diff --git a/arch/arm64/kernel/smp_mt6735.c b/arch/arm64/kernel/smp_mt6735.c
+new file mode 100644
+index 0000000..9217257
+--- /dev/null
++++ b/arch/arm64/kernel/smp_mt6735.c
+@@ -0,0 +1,323 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * MT6735/MT6753 secondary CPU bring-up: enable-method "mediatek,mt6735-smp".
++ *
++ * The trusted firmware shipped on these phones implements PSCI CPU_ON only in part: it records the
++ * entry point, but the core's power domain must then be switched on by the caller through the SPM
++ * (MTCMOS). The stock 3.18 kernel did exactly that (drivers/misc/mediatek/base/power/mt6735/mt_psci.c:
++ * PSCI CPU_ON, then spm_mtcmos_ctrl_cpu(cpu, STA_POWER_ON)); this wraps the generic PSCI cpu_ops the
++ * same way, with the register sequences of mt_spm_mtcmos.c. Cache coherency (CCI-400) is set up by the
++ * firmware when the core enters it, as on the stock kernel.
++ *
++ * In the SPM register names cluster 0 (MPIDR 0x000-0x003) is "CA7" and cluster 1 (MT6753 only, MPIDR
++ * 0x100-0x103) is "CA15"; both are Cortex-A53. CPU0 of cluster 0 is the boot CPU and is never touched.
++ * Every wait is bounded: a core that does not come up is left off and reported, the system goes on.
++ */
++#include <linux/bits.h>
++#include <linux/delay.h>
++#include <linux/io.h>
++#include <linux/iopoll.h>
++#include <linux/of.h>
++#include <linux/of_address.h>
++#include <linux/printk.h>
++#include <linux/spinlock.h>
++
++#include <asm/cpu_ops.h>
++#include <asm/cputype.h>
++#include <asm/smp_plat.h>
++
++#define SPM_POWERON_CONFIG_SET		0x000
++#define SPM_CA7_CPU_PWR_CON(n)		(0x218 + 4 * ((n) - 1))	/* n = 1..3 */
++#define SPM_CA7_CPU_L1_PDN(n)		(0x264 + 8 * ((n) - 1))	/* n = 1..3 */
++#define SPM_CA15_CPU_PWR_CON(n)		(0x2a0 + 4 * (n))	/* n = 0..3 */
++#define SPM_CA15_CPUTOP_PWR_CON		0x2b0
++#define SPM_CA15_L1_PWR_CON		0x2b4
++#define SPM_CA15_L2_PWR_CON		0x2b8
++#define SPM_PWR_STATUS			0x60c
++#define SPM_PWR_STATUS_2ND		0x610
++#define SPM_SLEEP_TIMER_STA		0x720
++
++#define SPM_PROJECT_CODE		0xb16
++
++/* *_PWR_CON */
++#define PWR_RST_B			BIT(0)
++#define PWR_ISO				BIT(1)
++#define PWR_ON				BIT(2)
++#define PWR_ON_2ND			BIT(3)
++#define PWR_CLK_DIS			BIT(4)
++#define SRAM_CKISO			BIT(5)
++#define SRAM_ISOINT_B			BIT(6)
++/* SPM_CA7_CPUn_L1_PDN */
++#define L1_PDN				BIT(0)
++#define L1_PDN_ACK			BIT(8)
++/* SPM_CA15_L1_PWR_CON, per core n */
++#define CA15_L1_PDN(n)			BIT(n)
++#define CA15_L1_PDN_ISO(n)		BIT(4 + (n))
++#define CA15_L1_PDN_ACK(n)		BIT(16 + (n))
++/* SPM_CA15_L2_PWR_CON (the BSP defines the ack on bit 0 as well) */
++#define CA15_L2_PDN			BIT(0)
++#define CA15_L2_PDN_ISO			BIT(2)
++#define CA15_L2_PDN_ACK			BIT(0)
++/* SPM_PWR_STATUS(_2ND) */
++#define STA_CA7_CPU(n)			BIT(13 - (n))
++#define STA_CA15_CPUTOP			BIT(16)
++#define STA_CA15_CPU(n)			BIT(20 - (n))
++/* SPM_SLEEP_TIMER_STA */
++#define WFI_CA7_CPU(n)			BIT(16 + (n))
++#define WFI_CA15_CPU(n)			BIT(20 + (n))
++
++#define SPM_TIMEOUT_US			10000
++#define SPM_WFI_TIMEOUT_US		200000	/* the dying core may still be on its way to CPU_OFF */
++
++/* arch/arm64/kernel/psci.c; declared where used, as in cpu_ops.c */
++extern const struct cpu_operations cpu_psci_ops;
++
++static void __iomem *spm;
++static DEFINE_SPINLOCK(spm_lock);
++
++static void spm_set(u32 reg, u32 bits)
++{
++	writel(readl(spm + reg) | bits, spm + reg);
++}
++
++static void spm_clr(u32 reg, u32 bits)
++{
++	writel(readl(spm + reg) & ~bits, spm + reg);
++}
++
++static int spm_wait(u32 reg, u32 mask, u32 want)
++{
++	u32 val;
++
++	return readl_poll_timeout_atomic(spm + reg, val, (val & mask) == want, 1, SPM_TIMEOUT_US);
++}
++
++/* the domain status bit in both status registers equals @on */
++static int spm_wait_status(u32 bit, bool on)
++{
++	int ret = spm_wait(SPM_PWR_STATUS, bit, on ? bit : 0);
++
++	return ret ?: spm_wait(SPM_PWR_STATUS_2ND, bit, on ? bit : 0);
++}
++
++static bool spm_status_on(u32 bit)
++{
++	return (readl(spm + SPM_PWR_STATUS) & bit) && (readl(spm + SPM_PWR_STATUS_2ND) & bit);
++}
++
++/* BSP spm_mtcmos_ctrl_cpusys1(STA_POWER_ON): cluster 1 top and L2 */
++static int mt6735_cluster1_power_on(void)
++{
++	int ret;
++
++	spm_set(SPM_CA15_CPUTOP_PWR_CON, PWR_ON);
++	udelay(1);
++	spm_set(SPM_CA15_CPUTOP_PWR_CON, PWR_ON_2ND);
++	ret = spm_wait_status(STA_CA15_CPUTOP, true);
++	if (ret)
++		return ret;
++	spm_clr(SPM_CA15_CPUTOP_PWR_CON, PWR_ISO);
++	spm_clr(SPM_CA15_L2_PWR_CON, CA15_L2_PDN_ISO);
++	spm_clr(SPM_CA15_L2_PWR_CON, CA15_L2_PDN);
++	ret = spm_wait(SPM_CA15_L2_PWR_CON, CA15_L2_PDN_ACK, 0);
++	if (ret)
++		return ret;
++	ndelay(900);
++	spm_set(SPM_CA15_CPUTOP_PWR_CON, SRAM_ISOINT_B);
++	ndelay(100);
++	spm_clr(SPM_CA15_CPUTOP_PWR_CON, SRAM_CKISO);
++	spm_clr(SPM_CA15_CPUTOP_PWR_CON, PWR_CLK_DIS);
++	spm_set(SPM_CA15_CPUTOP_PWR_CON, PWR_RST_B);
++	return 0;
++}
++
++/* BSP spm_mtcmos_ctrl_cpuN(STA_POWER_ON) */
++static int mt6735_cpu_power_on(unsigned int cluster, unsigned int core)
++{
++	u32 con = cluster ? SPM_CA15_CPU_PWR_CON(core) : SPM_CA7_CPU_PWR_CON(core);
++	u32 sta = cluster ? STA_CA15_CPU(core) : STA_CA7_CPU(core);
++	unsigned long flags;
++	int ret = 0;
++
++	spin_lock_irqsave(&spm_lock, flags);
++	writel(SPM_PROJECT_CODE << 16 | BIT(0), spm + SPM_POWERON_CONFIG_SET);
++
++	if (cluster && !spm_status_on(STA_CA15_CPUTOP)) {
++		ret = mt6735_cluster1_power_on();
++		if (ret) {
++			pr_err("mt6735-smp: cluster 1 power-on timed out\n");
++			goto out;
++		}
++	}
++
++	spm_set(con, PWR_ON);
++	udelay(1);
++	spm_set(con, PWR_ON_2ND);
++	ret = spm_wait_status(sta, true);
++	if (ret)
++		goto out;
++	spm_clr(con, PWR_ISO);
++	if (cluster) {
++		spm_clr(SPM_CA15_L1_PWR_CON, CA15_L1_PDN_ISO(core));
++		spm_clr(SPM_CA15_L1_PWR_CON, CA15_L1_PDN(core));
++		ret = spm_wait(SPM_CA15_L1_PWR_CON, CA15_L1_PDN_ACK(core), 0);
++	} else {
++		spm_clr(SPM_CA7_CPU_L1_PDN(core), L1_PDN);
++		ret = spm_wait(SPM_CA7_CPU_L1_PDN(core), L1_PDN_ACK, 0);
++	}
++	if (ret)
++		goto out;
++	udelay(1);
++	spm_set(con, SRAM_ISOINT_B);
++	spm_clr(con, SRAM_CKISO);
++	spm_clr(con, PWR_CLK_DIS);
++	spm_set(con, PWR_RST_B);	/* release reset: the core starts in the firmware */
++out:
++	spin_unlock_irqrestore(&spm_lock, flags);
++	return ret;
++}
++
++/* BSP spm_mtcmos_ctrl_cpuN(STA_POWER_DOWN, chkWfiBeforePdn = 1); cluster 1 top is left on */
++static int mt6735_cpu_power_off(unsigned int cluster, unsigned int core)
++{
++	u32 con = cluster ? SPM_CA15_CPU_PWR_CON(core) : SPM_CA7_CPU_PWR_CON(core);
++	u32 sta = cluster ? STA_CA15_CPU(core) : STA_CA7_CPU(core);
++	u32 wfi = cluster ? WFI_CA15_CPU(core) : WFI_CA7_CPU(core);
++	unsigned long flags;
++	u32 val;
++	int ret;
++
++	/* the core must have reached WFI in the firmware's CPU_OFF */
++	ret = readl_poll_timeout(spm + SPM_SLEEP_TIMER_STA, val, (val & wfi) == wfi, 100,
++				 SPM_WFI_TIMEOUT_US);
++	if (ret)
++		return ret;
++
++	spin_lock_irqsave(&spm_lock, flags);
++	writel(SPM_PROJECT_CODE << 16 | BIT(0), spm + SPM_POWERON_CONFIG_SET);
++	spm_set(con, PWR_ISO);
++	spm_set(con, SRAM_CKISO);
++	spm_clr(con, SRAM_ISOINT_B);
++	if (cluster) {
++		spm_set(SPM_CA15_L1_PWR_CON, CA15_L1_PDN(core));
++		ret = spm_wait(SPM_CA15_L1_PWR_CON, CA15_L1_PDN_ACK(core), CA15_L1_PDN_ACK(core));
++		spm_set(SPM_CA15_L1_PWR_CON, CA15_L1_PDN_ISO(core));
++	} else {
++		spm_set(SPM_CA7_CPU_L1_PDN(core), L1_PDN);
++		ret = spm_wait(SPM_CA7_CPU_L1_PDN(core), L1_PDN_ACK, L1_PDN_ACK);
++	}
++	if (ret)
++		goto out;
++	spm_clr(con, PWR_RST_B);
++	spm_set(con, PWR_CLK_DIS);
++	spm_clr(con, PWR_ON);
++	spm_clr(con, PWR_ON_2ND);
++	ret = spm_wait_status(sta, false);
++out:
++	spin_unlock_irqrestore(&spm_lock, flags);
++	return ret;
++}
++
++/* logical CPU -> (cluster, core); only the secondary cores this method can power */
++static int mt6735_cpu_coord(unsigned int cpu, unsigned int *cluster, unsigned int *core)
++{
++	u64 mpidr = cpu_logical_map(cpu);
++
++	*cluster = MPIDR_AFFINITY_LEVEL(mpidr, 1);
++	*core = MPIDR_AFFINITY_LEVEL(mpidr, 0);
++	if (*cluster > 1 || *core > 3 || (*cluster == 0 && *core == 0) ||
++	    (mpidr & ~(u64)(MPIDR_LEVEL_MASK << MPIDR_LEVEL_SHIFT(1) | MPIDR_LEVEL_MASK)))
++		return -EINVAL;
++	return 0;
++}
++
++static int __init mt6735_smp_cpu_init(unsigned int cpu)
++{
++	return cpu_psci_ops.cpu_init(cpu);
++}
++
++static int __init mt6735_smp_cpu_prepare(unsigned int cpu)
++{
++	unsigned int cluster, core;
++	struct device_node *np;
++
++	if (mt6735_cpu_coord(cpu, &cluster, &core))
++		return -ENODEV;
++	if (!spm) {
++		np = of_find_compatible_node(NULL, NULL, "mediatek,mt6735-scpsys");
++		spm = np ? of_iomap(np, 0) : NULL;
++		of_node_put(np);
++		if (!spm) {
++			pr_err("mt6735-smp: no SPM (mediatek,mt6735-scpsys), CPU%u stays off\n", cpu);
++			return -ENODEV;
++		}
++	}
++	return cpu_psci_ops.cpu_prepare(cpu);
++}
++
++static int mt6735_smp_cpu_boot(unsigned int cpu)
++{
++	unsigned int cluster, core;
++	int ret;
++
++	if (mt6735_cpu_coord(cpu, &cluster, &core))
++		return -EINVAL;
++	ret = cpu_psci_ops.cpu_boot(cpu);	/* firmware records the entry point */
++	if (ret)
++		return ret;
++	ret = mt6735_cpu_power_on(cluster, core);
++	if (ret)
++		pr_err("mt6735-smp: CPU%u (cluster %u core %u) power-on timed out\n", cpu, cluster, core);
++	return ret;
++}
++
++#ifdef CONFIG_HOTPLUG_CPU
++static bool mt6735_smp_cpu_can_disable(unsigned int cpu)
++{
++	unsigned int cluster, core;
++
++	/* only the cores this method can power down again; never the boot CPU */
++	if (mt6735_cpu_coord(cpu, &cluster, &core))
++		return false;
++	return cpu_psci_ops.cpu_can_disable(cpu);
++}
++
++static int mt6735_smp_cpu_disable(unsigned int cpu)
++{
++	return cpu_psci_ops.cpu_disable(cpu);
++}
++
++static void mt6735_smp_cpu_die(unsigned int cpu)
++{
++	cpu_psci_ops.cpu_die(cpu);	/* PSCI CPU_OFF: the core ends in WFI inside the firmware */
++}
++
++static int mt6735_smp_cpu_kill(unsigned int cpu)
++{
++	unsigned int cluster, core;
++	int ret;
++
++	if (mt6735_cpu_coord(cpu, &cluster, &core))
++		return -EINVAL;
++	ret = cpu_psci_ops.cpu_kill(cpu);
++	if (ret)
++		return ret;
++	ret = mt6735_cpu_power_off(cluster, core);
++	if (ret)
++		pr_warn("mt6735-smp: CPU%u power-off timed out\n", cpu);
++	return ret;
++}
++#endif
++
++const struct cpu_operations mt6735_smp_ops = {
++	.name		= "mediatek,mt6735-smp",
++	.cpu_init	= mt6735_smp_cpu_init,
++	.cpu_prepare	= mt6735_smp_cpu_prepare,
++	.cpu_boot	= mt6735_smp_cpu_boot,
++#ifdef CONFIG_HOTPLUG_CPU
++	.cpu_can_disable = mt6735_smp_cpu_can_disable,
++	.cpu_disable	= mt6735_smp_cpu_disable,
++	.cpu_die	= mt6735_smp_cpu_die,
++	.cpu_kill	= mt6735_smp_cpu_kill,
++#endif
++};
