@@ -6,9 +6,9 @@ Subject: [PATCH 3/4] power: supply: add mt6328-charger
 ---
  drivers/power/supply/Kconfig               |   9 +
  drivers/power/supply/Makefile              |   1 +
- drivers/power/supply/mt6328-charger-calc.h | 255 +++++++++
- drivers/power/supply/mt6328-charger.c      | 584 +++++++++++++++++++++
- 4 files changed, 849 insertions(+)
+ drivers/power/supply/mt6328-charger-calc.h | 258 +++++++++
+ drivers/power/supply/mt6328-charger.c      | 585 +++++++++++++++++++++
+ 4 files changed, 853 insertions(+)
  create mode 100644 drivers/power/supply/mt6328-charger-calc.h
  create mode 100644 drivers/power/supply/mt6328-charger.c
 
@@ -46,10 +46,10 @@ index cd06188..4fb2e43 100644
  obj-$(CONFIG_CHARGER_QCOM_SMBB)	+= qcom_smbb.o
 diff --git a/drivers/power/supply/mt6328-charger-calc.h b/drivers/power/supply/mt6328-charger-calc.h
 new file mode 100644
-index 0000000..3f9bd0b
+index 0000000..34e11b4
 --- /dev/null
 +++ b/drivers/power/supply/mt6328-charger-calc.h
-@@ -0,0 +1,255 @@
+@@ -0,0 +1,258 @@
 +/* SPDX-License-Identifier: GPL-2.0-only */
 +/*
 + * MT6328 PMIC charger: pure arithmetic and the charge decision (no hardware access).
@@ -250,7 +250,8 @@ index 0000000..3f9bd0b
 +struct mt6328_chg_cfg {
 +	int start_mv, stop_mv;		/* band: start charging at or below, stop at or above */
 +	int tmin_dc, tmax_dc, thyst_dc;	/* charge only within [tmin, tmax]; once blocked, need hyst back */
-+	int lowoff_mv;			/* power off after 3 readings at or below; 0 disables */
++	int lowoff_mv;			/* on battery: power off after 3 readings at or below; 0 disables */
++	int lowoff_usb_mv;		/* same with USB present (supply too weak for the load); 0 disables */
 +};
 +
 +struct mt6328_chg_state {
@@ -273,7 +274,9 @@ index 0000000..3f9bd0b
 +		return MT6328_OFF_INVALID;
 +	}
 +
-+	if (cfg->lowoff_mv > 0 && in->vbat_mv <= cfg->lowoff_mv) {
++	int lowoff = in->vbus ? cfg->lowoff_usb_mv : cfg->lowoff_mv;
++
++	if (lowoff > 0 && in->vbat_mv <= lowoff) {
 +		if (++st->low_count >= MT6328_LOWOFF_COUNT) {
 +			st->charging = false;
 +			return MT6328_POWEROFF;
@@ -307,10 +310,10 @@ index 0000000..3f9bd0b
 +#endif /* MT6328_CHARGER_CALC_H */
 diff --git a/drivers/power/supply/mt6328-charger.c b/drivers/power/supply/mt6328-charger.c
 new file mode 100644
-index 0000000..873fff2
+index 0000000..c752415
 --- /dev/null
 +++ b/drivers/power/supply/mt6328-charger.c
-@@ -0,0 +1,584 @@
+@@ -0,0 +1,585 @@
 +// SPDX-License-Identifier: GPL-2.0-only
 +/*
 + * MediaTek MT6328 PMIC linear charger, as wired on the VNPT Lotus S3 (MT6753).
@@ -427,6 +430,7 @@ index 0000000..873fff2
 +#define MT6328_VBAT_OV_4300MV	2
 +#define MT6328_VCDT_HV_6500MV	10
 +#define MT6328_LOWOFF_MV	3450
++#define MT6328_LOWOFF_USB_MV	3400	/* USB present but the battery still falls: supply too weak */
 +#define MT6328_CV_MARGIN_MV	100
 +
 +struct mt6328_chg {
@@ -455,7 +459,8 @@ index 0000000..873fff2
 +	c->cfg.tmin_dc = 0;
 +	c->cfg.tmax_dc = 450;
 +	c->cfg.thyst_dc = 30;
-+	c->cfg.lowoff_mv = allow_charging ? MT6328_LOWOFF_MV : 0;
++	c->cfg.lowoff_mv = MT6328_LOWOFF_MV;		/* also in measure-only mode: a clean */
++	c->cfg.lowoff_usb_mv = MT6328_LOWOFF_USB_MV;	/* shutdown beats a brownout */
 +}
 +
 +static int mt6328_cv_target_code(struct mt6328_chg *c)
@@ -608,7 +613,6 @@ index 0000000..873fff2
 +	c->in = in;
 +	if (in.adc_ok)
 +		c->have_data = true;
-+	c->cfg.lowoff_mv = allow_charging ? MT6328_LOWOFF_MV : 0;
 +	if (td > 3)
 +		td = 3;		/* never a longer watchdog than LK's */
 +	v = mt6328_chg_decide(&c->st, &in, &c->cfg);

@@ -3,7 +3,7 @@ maintainer="Yassine Oudjana (Tooniis) <y.oudjana@protonmail.com>"
 _flavor="postmarketos-mediatek-mt6735"
 pkgname=linux-$_flavor
 pkgver=7.0.10
-pkgrel=20
+pkgrel=21
 pkgdesc="Linux kernel with patches for devices with the MediaTek MT6735 SoC"
 arch="aarch64"
 _carch="arm64"
@@ -77,6 +77,6 @@ fe5fd5b551882c8759b6e122e6a5b170b376818bc38e09341082f286076e951c9ac64215cd0c047e
 e787068598cc1f18e4e7039c3208544306961831227f0c049a622d18058c7fd28d606de2b8cc39328ed3382bb89bc7ad342c02ab71af4296aee63fc7116820d4  config-postmarketos-mediatek-mt6735.aarch64
 da83409c51a6a5cca0145b6cfb4274d8d33178345cc5b19f34716dfd536fd4e20fead7d3bc9ce54576960a62b3035bebe81531ed5b5312068b0a71455ab6aafc  0001-arm64-dts-mediatek-add-vnpt-lotuss3.patch
 68c9e89c9fe016604b990086341c660f87aed4886801f8f55dae379089901f51d36d76fb1dfcbce3be7f17797b24970f157f9cc8dc0dc4c5259dc316230b02ad  0002-mfd-mt6397-add-mt6328-charger-cell.patch
-7e9e2cfa97dcd1d910183329b369d728b5c98ca9d1eac4abaa898c9754dcd7ee37b0ab70e362efaf7ef0063d3945b050d458ad0e3cb5dc83f4fd63e9b062c5a3  0003-power-supply-add-mt6328-charger.patch
+cb53911ecf7b671479384dfa8739fac360b8e3106b452afc2850377fcf0dbde3ebac3303019b6eb275302a19481ac860159feb1c2e07991621b3b577b40cb772  0003-power-supply-add-mt6328-charger.patch
 388f39691b78bbf873273fc73c85ee29fd0891f0cfad4e64910ff9e57129801fe8bfc938277fa8ca493d97b0db3a5d188bf7f6469749c36d42812fe779d61211  0004-arm64-add-mediatek-mt6735-smp-enable-method.patch
 "
