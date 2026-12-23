@@ -1,0 +1,53 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nura-builder <builder@localhost>
+Date: Wed, 23 Dec 2026 14:30:00 +0700
+Subject: [PATCH] usb: musb: mediatek: honour role-switch-default-mode
+
+In dual-role mode the glue starts in USB_ROLE_NONE. A board without an ID
+or VBUS connector driver then depends on the PHY's ID detection. Start as a
+peripheral when the device tree says role-switch-default-mode = "peripheral";
+the role can still be changed through the usb_role class.
+---
+--- a/drivers/usb/musb/mediatek.c
++++ b/drivers/usb/musb/mediatek.c
+@@ -13,6 +13,7 @@
+ #include <linux/of.h>
+ #include <linux/of_platform.h>
+ #include <linux/platform_device.h>
++#include <linux/usb/otg.h>
+ #include <linux/usb/role.h>
+ #include <linux/usb/usb_phy_generic.h>
+ #include "musb_core.h"
+@@ -50,6 +51,7 @@
+ 	struct clk_bulk_data clks[MTK_MUSB_CLKS_NUM];
+ 	enum usb_role role;
+ 	struct usb_role_switch *role_sw;
++	bool default_device;	/* dual role: start as a peripheral */
+ };
+ 
+ static int mtk_musb_clks_get(struct mtk_glue *glue)
+@@ -232,6 +234,11 @@
+ 		new_role = USB_ROLE_DEVICE;
+ 		break;
+ 	case MUSB_OTG:
++		if (glue->default_device) {
++			new_mode = PHY_MODE_USB_DEVICE;
++			new_role = USB_ROLE_DEVICE;
++			break;
++		}
+ 		new_mode = PHY_MODE_USB_OTG;
+ 		new_role = USB_ROLE_NONE;
+ 		break;
+@@ -443,6 +450,12 @@
+ 		glue->role = USB_ROLE_DEVICE;
+ 		break;
+ 	case USB_DR_MODE_OTG:
++		if (usb_get_role_switch_default_mode(dev) == USB_DR_MODE_PERIPHERAL) {
++			glue->default_device = true;
++			glue->phy_mode = PHY_MODE_USB_DEVICE;
++			glue->role = USB_ROLE_DEVICE;
++			break;
++		}
+ 		glue->phy_mode = PHY_MODE_USB_OTG;
+ 		glue->role = USB_ROLE_NONE;
+ 		break;

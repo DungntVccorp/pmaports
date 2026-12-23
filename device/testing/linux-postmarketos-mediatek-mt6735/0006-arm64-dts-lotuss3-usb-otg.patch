@@ -1,0 +1,21 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nura-builder <builder@localhost>
+Date: Wed, 23 Dec 2026 14:30:00 +0700
+Subject: [PATCH] arm64: dts: mediatek: lotuss3: dual-role USB, peripheral at boot
+
+Allow switching the micro-USB port to host at run time.
+---
+--- a/arch/arm64/boot/dts/mediatek/mt6753-vnpt-lotuss3.dts
++++ b/arch/arm64/boot/dts/mediatek/mt6753-vnpt-lotuss3.dts
+@@ -170,7 +170,10 @@
+ 
+ &usb2 {
+ 	status = "okay";
+-	dr_mode = "peripheral";
++	/* Boots as a peripheral (usb0 network); host via /sys/class/usb_role/.../role. No VBUS supply known. */
++	dr_mode = "otg";
++	usb-role-switch;
++	role-switch-default-mode = "peripheral";
+ 
+ 	usb_con: connector {
+ 		compatible = "usb-b-connector";

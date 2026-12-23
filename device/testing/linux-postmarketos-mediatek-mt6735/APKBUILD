@@ -3,7 +3,7 @@ maintainer="Yassine Oudjana (Tooniis) <y.oudjana@protonmail.com>"
 _flavor="postmarketos-mediatek-mt6735"
 pkgname=linux-$_flavor
 pkgver=7.0.10
-pkgrel=21
+pkgrel=22
 pkgdesc="Linux kernel with patches for devices with the MediaTek MT6735 SoC"
 arch="aarch64"
 _carch="arm64"
@@ -41,6 +41,8 @@ source="
 	0002-mfd-mt6397-add-mt6328-charger-cell.patch
 	0003-power-supply-add-mt6328-charger.patch
 	0004-arm64-add-mediatek-mt6735-smp-enable-method.patch
+	0005-usb-musb-mediatek-default-role.patch
+	0006-arm64-dts-lotuss3-usb-otg.patch
 "
 builddir="$srcdir/linux-$_tag"
 
@@ -74,9 +76,11 @@ package() {
 
 sha512sums="
 fe5fd5b551882c8759b6e122e6a5b170b376818bc38e09341082f286076e951c9ac64215cd0c047e377adc6d956d8fb62023d8bf18aa9f2e5f245483704c0a38  linux-v7.0.10-mt6735.tar.gz
-e787068598cc1f18e4e7039c3208544306961831227f0c049a622d18058c7fd28d606de2b8cc39328ed3382bb89bc7ad342c02ab71af4296aee63fc7116820d4  config-postmarketos-mediatek-mt6735.aarch64
+ece15d188ff5bf92bda911192617356cfe7042cdff69e0e31b5c3e0871ba1cde89bb3ca77ff2876e9eba536fb64567a0b2b2ce17cf096a32c34f4e8a721f3707  config-postmarketos-mediatek-mt6735.aarch64
 da83409c51a6a5cca0145b6cfb4274d8d33178345cc5b19f34716dfd536fd4e20fead7d3bc9ce54576960a62b3035bebe81531ed5b5312068b0a71455ab6aafc  0001-arm64-dts-mediatek-add-vnpt-lotuss3.patch
 68c9e89c9fe016604b990086341c660f87aed4886801f8f55dae379089901f51d36d76fb1dfcbce3be7f17797b24970f157f9cc8dc0dc4c5259dc316230b02ad  0002-mfd-mt6397-add-mt6328-charger-cell.patch
 cb53911ecf7b671479384dfa8739fac360b8e3106b452afc2850377fcf0dbde3ebac3303019b6eb275302a19481ac860159feb1c2e07991621b3b577b40cb772  0003-power-supply-add-mt6328-charger.patch
 388f39691b78bbf873273fc73c85ee29fd0891f0cfad4e64910ff9e57129801fe8bfc938277fa8ca493d97b0db3a5d188bf7f6469749c36d42812fe779d61211  0004-arm64-add-mediatek-mt6735-smp-enable-method.patch
+313f2aef841ab210bebf1dc8affe14db4f9286fc0618af421499fb70bc56b2764ad470eb4a81f08cd0537f342ab194199efdffcf727ea3cf42f89af68a0345a6  0005-usb-musb-mediatek-default-role.patch
+e8a822c465b2bce1a3fed991ba24fbb65c9013b4521a1f2d7f878cd23174f5875bf08a1ffc4e796b25bf1b4538787c6746144e9dfab8e959e47b94ac729dc5fb  0006-arm64-dts-lotuss3-usb-otg.patch
 "
