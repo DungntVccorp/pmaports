@@ -1,0 +1,47 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nura-builder <builder@localhost>
+Date: Wed, 23 Dec 2026 20:30:00 +0700
+Subject: [PATCH] arm64: dts: mediatek: lotuss3: add touch panel
+
+I2C1 address 0x26, INT GPIO10, RST GPIO62, supply VGP1 at 2.8 V.
+---
+--- a/arch/arm64/boot/dts/mediatek/mt6753-vnpt-lotuss3.dts
++++ b/arch/arm64/boot/dts/mediatek/mt6753-vnpt-lotuss3.dts
+@@ -7,6 +7,9 @@
+ 
+ /dts-v1/;
+ 
++#include <dt-bindings/gpio/gpio.h>
++#include <dt-bindings/interrupt-controller/irq.h>
++
+ #include "mt6735.dtsi"
+ #include "mt6328.dtsi"
+ 
+@@ -123,6 +126,27 @@
+ 			};
+ 		};
+ 	};
++};
++
++/* MStar MSG28xx touch panel (stock firmware names a FocalTech one that is not fitted) */
++&i2c1 {
++	status = "okay";
++
++	touchscreen@26 {
++		compatible = "mstar,msg28xx";
++		reg = <0x26>;
++		interrupts-extended = <&pio 10 IRQ_TYPE_EDGE_FALLING>;
++		reset-gpios = <&pio 62 GPIO_ACTIVE_LOW>;
++		vdd-supply = <&mt6328_vgp1_reg>;
++		vddio-supply = <&mt6328_vio18_reg>;
++		touchscreen-size-x = <2048>;
++		touchscreen-size-y = <2048>;
++	};
++};
++
++&mt6328_vgp1_reg {
++	regulator-min-microvolt = <2800000>;
++	regulator-max-microvolt = <2800000>;
+ };
+ 
+ &mmc0 {

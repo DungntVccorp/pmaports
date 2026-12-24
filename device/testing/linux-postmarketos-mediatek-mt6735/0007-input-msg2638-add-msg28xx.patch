@@ -1,0 +1,82 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nura-builder <builder@localhost>
+Date: Wed, 23 Dec 2026 20:30:00 +0700
+Subject: [PATCH] Input: msg2638 - add MSG28xx (10 fingers)
+
+Tested on the VNPT Lotus S3 with real touches: 43-byte packets, checksum always valid.
+---
+--- a/drivers/input/touchscreen/msg2638.c
++++ b/drivers/input/touchscreen/msg2638.c
+@@ -29,6 +29,7 @@
+ 
+ #define MSG2138_MAX_FINGERS		2
+ #define MSG2638_MAX_FINGERS		5
++#define MSG28XX_MAX_FINGERS		10
+ 
+ #define MAX_BUTTONS			4
+ 
+@@ -239,6 +240,48 @@
+ 	return IRQ_HANDLED;
+ }
+ 
++/* MSG28xx: the msg2638 packet with room for 10 fingers. Positions are 0..2047 on both axes. */
++static irqreturn_t msg28xx_ts_irq_handler(int irq, void *msg2638_handler)
++{
++	struct msg2638_ts_data *msg2638 = msg2638_handler;
++	struct i2c_client *client = msg2638->client;
++	struct input_dev *input = msg2638->input_dev;
++	u8 buf[1 + 4 * MSG28XX_MAX_FINGERS + 2];
++	int ret, i;
++
++	ret = i2c_master_recv(client, buf, sizeof(buf));
++	if (ret != sizeof(buf)) {
++		dev_err_ratelimited(&client->dev, "Failed I2C transfer in irq handler: %d\n",
++				    ret < 0 ? ret : -EIO);
++		return IRQ_HANDLED;
++	}
++
++	/* The panel sends a few all-zero packets after a reset */
++	if (buf[0] != MODE_DATA_RAW)
++		return IRQ_HANDLED;
++
++	if (msg2638_checksum(buf, sizeof(buf) - 1) != buf[sizeof(buf) - 1]) {
++		dev_err_ratelimited(&client->dev, "Failed checksum!\n");
++		return IRQ_HANDLED;
++	}
++
++	for (i = 0; i < MSG28XX_MAX_FINGERS; i++) {
++		const u8 *p = &buf[1 + 4 * i];
++
++		if (p[0] == 0xFF && p[1] == 0xFF && p[2] == 0xFF)
++			continue;
++
++		input_mt_slot(input, i);
++		input_mt_report_slot_state(input, MT_TOOL_FINGER, true);
++		touchscreen_report_pos(input, &msg2638->prop, (p[0] & 0xF0) << 4 | p[1],
++				       (p[0] & 0x0F) << 8 | p[2], true);
++	}
++
++	input_mt_sync_frame(input);
++	input_sync(input);
++	return IRQ_HANDLED;
++}
++
+ static void msg2638_reset(struct msg2638_ts_data *msg2638)
+ {
+ 	gpiod_set_value_cansleep(msg2638->reset_gpiod, 1);
+@@ -484,9 +527,15 @@
+ 	.max_fingers = MSG2638_MAX_FINGERS,
+ };
+ 
++static const struct msg_chip_data msg28xx_data = {
++	.irq_handler = msg28xx_ts_irq_handler,
++	.max_fingers = MSG28XX_MAX_FINGERS,
++};
++
+ static const struct of_device_id msg2638_of_match[] = {
+ 	{ .compatible = "mstar,msg2138", .data = &msg2138_data },
+ 	{ .compatible = "mstar,msg2638", .data = &msg2638_data },
++	{ .compatible = "mstar,msg28xx", .data = &msg28xx_data },
+ 	{ }
+ };
+ MODULE_DEVICE_TABLE(of, msg2638_of_match);
