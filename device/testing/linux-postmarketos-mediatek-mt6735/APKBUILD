@@ -45,6 +45,7 @@ source="
 	0006-arm64-dts-lotuss3-usb-otg.patch
 	0007-input-msg2638-add-msg28xx.patch
 	0008-arm64-dts-lotuss3-touch.patch
+	0009-arm64-dts-lotuss3-framebuffer-clocks.patch
 "
 builddir="$srcdir/linux-$_tag"
 
@@ -87,4 +88,5 @@ cb53911ecf7b671479384dfa8739fac360b8e3106b452afc2850377fcf0dbde3ebac3303019b6eb2
 e8a822c465b2bce1a3fed991ba24fbb65c9013b4521a1f2d7f878cd23174f5875bf08a1ffc4e796b25bf1b4538787c6746144e9dfab8e959e47b94ac729dc5fb  0006-arm64-dts-lotuss3-usb-otg.patch
 188e3739a7578d42bbe80fea657b3e2e77e2f8712d9307505f5ed73c44217caa60f1d75403db8998991ca76dafd67b6dddc62d9d923d74d156787ac1c12886d4  0007-input-msg2638-add-msg28xx.patch
 e6d03a3141efbc9ca986d4a20d5441fec6c1146f47eddde5e97138ee14f1fde56c9af4a32c972d11339b0f14b7f219ecaec10e6e19d5cd318a810747e23c6e99  0008-arm64-dts-lotuss3-touch.patch
+395aac02b6ceb28b3470692b12944fb65b06c7ac28e53d6e260083cddf57617e3cc40ec80aaf29c173fce96c54a3ca240479a659f9eda83b30fbbd8bca86f2f8  0009-arm64-dts-lotuss3-framebuffer-clocks.patch
 "

@@ -1,0 +1,42 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nura-builder <builder@localhost>
+Date: Thu, 24 Dec 2026 16:00:00 +0700
+Subject: [PATCH] arm64: dts: mediatek: lotuss3: keep the display clocks of the LK framebuffer on
+
+Nothing held mm_sel, the bus clock of the multimedia subsystem. The mmsys syscon regmap
+enables it around every register access and disables it afterwards, so the first access
+(e.g. reading debugfs clk_summary) left mm_sel gated. The next read of a multimedia
+register that does not go through that regmap (the imgsys clock gates, or /dev/mem) then
+hung the bus and the watchdog reset the phone (bootreason wdt_by_pass_pwk). Reproduced on
+the phone: with CLK_CFG_0 bit 31 set, a raw read of 0x14000100 hangs; with it clear, all
+reads work.
+
+List the clocks the display pipeline set up by LK runs on in the simple-framebuffer node,
+so simpledrm keeps them enabled.
+---
+--- a/arch/arm64/boot/dts/mediatek/mt6753-vnpt-lotuss3.dts
++++ b/arch/arm64/boot/dts/mediatek/mt6753-vnpt-lotuss3.dts
+@@ -34,6 +34,23 @@
+ 			height = <1280>;
+ 			stride = <(720 * 4)>;
+ 			format = "a8r8g8b8";
++
++			/*
++			 * Clocks the LK display pipeline runs on. Unless they are held here the
++			 * kernel may gate mm_sel: the panel stops, and any access to imgsys
++			 * (e.g. reading debugfs clk_summary) then hangs the bus until the
++			 * watchdog resets the phone.
++			 */
++			clocks = <&topckgen CLK_TOP_MM_SEL>,
++				 <&mmsys CLK_MM_SMI_COMMON>,
++				 <&mmsys CLK_MM_SMI_LARB0>,
++				 <&mmsys CLK_MM_DISP_OVL0>,
++				 <&mmsys CLK_MM_DISP_RDMA1>,
++				 <&mmsys CLK_MM_DISP_CCORR>,
++				 <&mmsys CLK_MM_DISP_GAMMA>,
++				 <&mmsys CLK_MM_DISP_DITHER>,
++				 <&mmsys CLK_MM_DSI_ENGINE>,
++				 <&mmsys CLK_MM_DSI_DIGITAL>;
+ 		};
+ 	};
+ 
