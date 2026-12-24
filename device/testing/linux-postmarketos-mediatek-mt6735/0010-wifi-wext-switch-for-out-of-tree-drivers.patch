@@ -1,0 +1,35 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nura-builder <builder@localhost>
+Date: Thu, 24 Dec 2026 17:30:00 +0700
+Subject: [PATCH] wifi: wext: add a switch for out-of-tree drivers
+
+WIRELESS_EXT and WEXT_PRIV have no prompt; in-tree only ipw2x00 (PCI) selects both. The
+MediaTek gen2 wlan driver of the MT6735 connectivity core is built out of tree and sets
+net_device.wireless_handlers and private wext handlers, which only exist with these two
+options built into the kernel. Add WEXT_OUT_OF_TREE, which selects them.
+---
+ net/wireless/Kconfig | 13 +++++++++++++
+ 1 file changed, 13 insertions(+)
+
+--- a/net/wireless/Kconfig
++++ b/net/wireless/Kconfig
+@@ -14,6 +14,19 @@
+ config WEXT_PRIV
+ 	bool
+ 
++config WEXT_OUT_OF_TREE
++	bool "Wireless extensions for out-of-tree drivers"
++	select WIRELESS_EXT
++	select WEXT_PRIV
++	help
++	  WIRELESS_EXT and WEXT_PRIV have no prompt and are only selected by a few
++	  old in-tree drivers. Out-of-tree drivers that still set
++	  net_device.wireless_handlers and private wext handlers (the MediaTek
++	  gen2 wlan driver of the MT6735 connectivity core) need both built into
++	  the kernel.
++
++	  If unsure, say N.
++
+ config CFG80211
+ 	tristate "cfg80211 - wireless configuration API"
+ 	depends on RFKILL || !RFKILL
