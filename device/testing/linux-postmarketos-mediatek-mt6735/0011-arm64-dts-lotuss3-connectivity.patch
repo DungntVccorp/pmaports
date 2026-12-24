@@ -1,0 +1,85 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: nura-builder <builder@localhost>
+Date: Thu, 24 Dec 2026 17:30:00 +0700
+Subject: [PATCH] arm64: dts: mediatek: lotuss3: describe the connectivity core
+
+Add the BTIF (with its two APDMA channels), CONSYS and wifi HIF nodes of the MT6753
+connectivity core (MT6625L RF). Mainline has no driver for them: the nodes are for the
+out-of-tree BTIF, WMT and gen2 wlan modules, which look up exactly these compatibles and
+clock names, and they do nothing until such a module is loaded. Addresses and interrupts are
+those of the stock device tree. The CONSYS node carries what its platform code needs: the
+VCN supplies, the conn power domain and bus clock, the 1 MB EMI region mt6735.dtsi already
+reserves, and the PMIC wrapper and infracfg handles.
+
+Checked on the phone with r21: with vcn18 and vcn28 on and the MCU reset asserted, the chip
+id register at 0x18070008 reads 0x0337.
+---
+ arch/arm64/boot/dts/mediatek/mt6753-vnpt-lotuss3.dts | 60 ++++++++++++++++++++
+ 1 file changed, 60 insertions(+)
+
+--- a/arch/arm64/boot/dts/mediatek/mt6753-vnpt-lotuss3.dts
++++ b/arch/arm64/boot/dts/mediatek/mt6753-vnpt-lotuss3.dts
+@@ -225,3 +225,63 @@
+ &usb2phy {
+ 	status = "okay";
+ };
++
++/*
++ * Connectivity core (CONSYS with MT6625L RF: wifi/bt/gps/fm). Mainline has no driver for it;
++ * these nodes describe the hardware for the out-of-tree BTIF, WMT and gen2 wlan modules and do
++ * nothing without them. Addresses and interrupts are those of the stock device tree; the
++ * compatibles and clock names are the ones those drivers look up.
++ */
++/ {
++	soc {
++		btif_tx: btif-tx@11000900 {
++			compatible = "mediatek,btif_tx";
++			reg = <0 0x11000900 0 0x80>;
++			interrupts = <GIC_SPI 113 IRQ_TYPE_LEVEL_LOW>;
++		};
++
++		btif_rx: btif-rx@11000980 {
++			compatible = "mediatek,btif_rx";
++			reg = <0 0x11000980 0 0x80>;
++			interrupts = <GIC_SPI 114 IRQ_TYPE_LEVEL_LOW>;
++		};
++
++		btif: btif@1100c000 {
++			compatible = "mediatek,mt6735-btif", "mediatek,mtk-btif";
++			reg = <0 0x1100c000 0 0x1000>;
++			interrupts = <GIC_SPI 90 IRQ_TYPE_LEVEL_LOW>;
++			clocks = <&pericfg CLK_PERI_BTIF>, <&pericfg CLK_PERI_APDMA>;
++			clock-names = "main", "apdmac";
++		};
++
++		consys: consys@18070000 {
++			compatible = "mediatek,mt6753-consys", "mediatek,mt6735-consys";
++			/* MCU config, then (as in the stock tree) toprgu, infracfg and SPM */
++			reg = <0 0x18070000 0 0x200>,
++			      <0 0x10212000 0 0x100>,
++			      <0 0x10000000 0 0x2000>,
++			      <0 0x10006000 0 0x1000>;
++			interrupts = <GIC_SPI 229 IRQ_TYPE_LEVEL_LOW>,
++				     <GIC_SPI 227 IRQ_TYPE_LEVEL_LOW>;
++			clocks = <&infracfg CLK_INFRA_CONNMCU_BUS>;
++			clock-names = "consysbus";
++			power-domains = <&spm MT6735_POWER_DOMAIN_CONN>;
++			vcn18-supply = <&mt6328_vcn18_reg>;
++			vcn28-supply = <&mt6328_vcn28_reg>;
++			vcn33_bt-supply = <&mt6328_vcn33_bt_reg>;
++			vcn33_wifi-supply = <&mt6328_vcn33_wifi_reg>;
++			/* 1 MB shared with the connectivity MCU (EMI) */
++			memory-region = <&consys_mem>;
++			mediatek,pwrap-regmap = <&pwrap>;
++			mediatek,infracfg = <&infracfg>;
++		};
++
++		wifi: wifi@180f0000 {
++			compatible = "mediatek,mt6735-wifi", "mediatek,wifi";
++			reg = <0 0x180f0000 0 0x5c>;
++			interrupts = <GIC_SPI 228 IRQ_TYPE_LEVEL_LOW>;
++			clocks = <&pericfg CLK_PERI_APDMA>;
++			clock-names = "wifi-dma";
++		};
++	};
++};

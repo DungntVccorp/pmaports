@@ -47,6 +47,7 @@ source="
 	0008-arm64-dts-lotuss3-touch.patch
 	0009-arm64-dts-lotuss3-framebuffer-clocks.patch
 	0010-wifi-wext-switch-for-out-of-tree-drivers.patch
+	0011-arm64-dts-lotuss3-connectivity.patch
 "
 builddir="$srcdir/linux-$_tag"
 
@@ -91,4 +92,5 @@ e8a822c465b2bce1a3fed991ba24fbb65c9013b4521a1f2d7f878cd23174f5875bf08a1ffc4e796b
 e6d03a3141efbc9ca986d4a20d5441fec6c1146f47eddde5e97138ee14f1fde56c9af4a32c972d11339b0f14b7f219ecaec10e6e19d5cd318a810747e23c6e99  0008-arm64-dts-lotuss3-touch.patch
 395aac02b6ceb28b3470692b12944fb65b06c7ac28e53d6e260083cddf57617e3cc40ec80aaf29c173fce96c54a3ca240479a659f9eda83b30fbbd8bca86f2f8  0009-arm64-dts-lotuss3-framebuffer-clocks.patch
 baa5e3c31ad6b6b0828e150e5dbd0ddc780ee8257ffccab2bcd5baff19f61519ca2abf8f7030441054d8616cd2506201b18836c7a13ffbf5380fe123b20b51ce  0010-wifi-wext-switch-for-out-of-tree-drivers.patch
+3649d55ae6ceb3c4f6eda8130c53a40dd9eb463eb51c7fb9fc5082b1e503ad4e5e802c6396bcf3683f26f1b8e98f23ab68313c4a06c04a6e0562717f101dd378  0011-arm64-dts-lotuss3-connectivity.patch
 "
