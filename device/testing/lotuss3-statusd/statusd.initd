@@ -1,0 +1,24 @@
+#!/sbin/openrc-run
+# Lotus S3 port of Orchard's n61-home-server statusd service.
+description="Status page on the screen: time, network, CPU, RAM, disk, battery"
+command="/usr/local/sbin/statusd"
+command_background=true
+pidfile="/run/statusd.pid"
+output_log="/var/log/statusd.log"
+error_log="/var/log/statusd.log"
+depend() { after acpid ntpd local; }
+start_pre() {
+	# The text console (fbcon) also draws into fb0: unbind it so only statusd draws.
+	for v in /sys/class/vtconsole/vtcon*; do
+		grep -q "frame buffer" $v/name 2>/dev/null && echo 0 > $v/bind
+	done
+	/usr/local/bin/display on >/dev/null
+	return 0
+}
+stop_post() {
+	# Give the screen back to the console.
+	for v in /sys/class/vtconsole/vtcon*; do
+		grep -q "frame buffer" $v/name 2>/dev/null && echo 1 > $v/bind
+	done
+	return 0
+}
