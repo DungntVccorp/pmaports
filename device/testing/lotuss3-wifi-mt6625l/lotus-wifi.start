@@ -1,0 +1,7 @@
+#!/bin/sh
+# /etc/local.d/lotus-wifi.start — start the internal wifi (MT6625L) in the background.
+# Runs after lotus-usbnet.start. Everything, including the boot-loop guards and the kill switch
+# (touch /etc/lotus-wifi.disable), is in /opt/work/wifi/port/wifi-autostart.sh.
+[ -f /opt/work/wifi/port/wifi-autostart.sh ] || exit 0
+(setsid nohup sh /opt/work/wifi/port/wifi-autostart.sh >/dev/null 2>&1 &)
+exit 0

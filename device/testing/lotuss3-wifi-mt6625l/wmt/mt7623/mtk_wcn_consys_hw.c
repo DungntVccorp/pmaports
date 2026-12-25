@@ -747,7 +747,7 @@ struct device *wmt_plat_get_device(VOID)
 }
 EXPORT_SYMBOL(wmt_plat_get_device);
 
-struct pinctrl *mtk_wcn_consys_get_pinctrl()
+struct pinctrl *mtk_wcn_consys_get_pinctrl(void)
 {
 	return consys_pinctrl;
 }

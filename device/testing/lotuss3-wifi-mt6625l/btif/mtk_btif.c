@@ -3239,6 +3239,12 @@ static int BTIF_init(void)
 		goto err_exit1;
 	}
 
+	if (!g_btif[0].private_data) {
+		/* e.g. 8250 of_serial owns the "mediatek,mtk-btif" node: the DMA buffers below need the device */
+		BTIF_ERR_FUNC("BTIF device not bound to this driver (unbind of_serial first)\n");
+		platform_driver_unregister(&mtk_btif_dev_drv);
+		return -ENODEV;
+	}
 	i_ret = driver_create_file(&mtk_btif_dev_drv.driver, &driver_attr_flag);
 	if (i_ret)
 		BTIF_ERR_FUNC("BTIF pdriver_create_file failed, ret(%d)\n", i_ret);

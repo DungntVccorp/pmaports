@@ -178,10 +178,11 @@ GL_HIF_DMA_OPS_T HifPdmaOps = {
 VOID HifPdmaInit(GL_HIF_INFO_T *HifInfo)
 {
 	/* IO remap PDMA register memory */
-#ifdef AP_DMA_HIF_BASE
+#if defined(AP_DMA_HIF_BASE) && !defined(WLAN_HIF_MT6735)
 #undef AP_DMA_HIF_BASE
 #define AP_DMA_HIF_BASE		0x11000180
 #endif
+	/* MT6735: hif_pdma.h default 0x11000080 (vendor ahb_pdma.c) */
 	HifInfo->DmaRegBaseAddr = ioremap(AP_DMA_HIF_BASE, AP_DMA_HIF_0_LENGTH);
 
 	/* assign PDMA operators */

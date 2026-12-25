@@ -1655,8 +1655,8 @@ VOID wmt_dev_patch_info_free(VOID)
 INT32 wmt_dev_patch_info_prepare(VOID)
 {
 	static const char * const patch_names[] = {
-		"mediatek/mt7623/ROMv2_lm_patch_1_0_hdr.bin",
-		"mediatek/mt7623/ROMv2_lm_patch_1_1_hdr.bin",
+		"mediatek/mt6735/ROMv2_lm_patch_1_0_hdr.bin",
+		"mediatek/mt6735/ROMv2_lm_patch_1_1_hdr.bin",
 	};
 	osal_firmware *patch = NULL;
 	P_WMT_PATCH_INFO patch_info;

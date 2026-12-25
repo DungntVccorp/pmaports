@@ -347,7 +347,8 @@ _osal_inline_ INT32 osal_thread_stop(P_OSAL_THREAD pThread)
 
 	if ((pThread) && (pThread->pThread)) {
 		iRet = kthread_stop(pThread->pThread);
-		/* pThread->pThread = NULL; */
+		/* the task is gone now: a second kthread_stop() from osal_thread_destroy() would wait for ever */
+		pThread->pThread = NULL;
 		return iRet;
 	}
 	return -1;

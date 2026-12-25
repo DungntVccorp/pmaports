@@ -1,3 +1,12 @@
+# Out-of-tree trial build of the gen2 wlan driver (frank-w/BPI-Router-Linux 6.18-mt6625l) for arm64.
+CONFIG_MTK_COMBO_WIFI := m
+CONFIG_ARCH_MT6753 := y
+MTK_PLATFORM := mt7623
+W := /opt/work/wifi/port/wmt
+ccflags-y += -I$(W)/linux/include -I$(W)/linux/pri/include -I$(W)/core/include -I$(W)/include -I$(W)/common_detect \
+	-I/opt/work/wifi/port/btif/mt-plat -DCONFIG_MTK_WCN_ARM64 -DMTK_WCN_REMOVE_KERNEL_MODULE \
+	-DMTK_WCN_WMT_STP_EXP_SYMBOL_ABSTRACT -DCONFIG_MTK_COMBO_WIFI -DCONFIG_MTK_COMBO \
+	-DCONFIG_MTK_COMBO_CHIP_CONSYS_7623 -DWLAN_HIF_MT6735
 # ---------------------------------------------------
 # Compile Options
 # ---------------------------------------------------
