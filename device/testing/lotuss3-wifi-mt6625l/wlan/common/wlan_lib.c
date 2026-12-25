@@ -4029,6 +4029,9 @@ WLAN_STATUS wlanQueryNicCapability(IN P_ADAPTER_T prAdapter)
 	prAdapter->fgIsEepromUsed = (BOOLEAN) prEventNicCapability->ucEepromUsed;
 	prAdapter->fgIsEfuseValid = (BOOLEAN) prEventNicCapability->ucEfuseValid;
 	prAdapter->fgIsEmbbededMacAddrValid = (BOOLEAN) prEventNicCapability->ucMacAddrValid;
+	pr_info("wlan_gen2: chip says: 5 GHz disabled by hardware %u, feature set 0x%02x (bit 1: firmware supports 5 GHz), raw %*ph\n",
+		prEventNicCapability->ucHw5GBandDisabled, prEventNicCapability->ucFeatureSet,
+		(int)min_t(size_t, sizeof(*prEventNicCapability), 32), prEventNicCapability);
 
 	u4FwIDVersion = (prAdapter->rVerInfo.u2FwProductID << 16) | (prAdapter->rVerInfo.u2FwOwnVersion);
 	mtk_wcn_wmt_set_wifi_ver(u4FwIDVersion);

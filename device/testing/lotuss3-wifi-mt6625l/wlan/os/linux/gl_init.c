@@ -2261,7 +2261,6 @@ static INT_32 wlanNetRegister(struct wireless_dev *prWdev)
 //struct net_device *alloc_netdev_mqs( /net/core/dev.c )
 //netdev name is done register_netdevice with dev_get_valid_name => __dev_alloc_name (return int) and written to dev->name
 //https://elixir.bootlin.com/linux/latest/source/net/core/dev.c#L1197
-printk(KERN_ALERT "DEBUG: Passed %s %d devname:%s\n",__FUNCTION__,__LINE__,prWdev->netdev->name);//wlan%s
 		if (register_netdev(prWdev->netdev) < 0) {
 			DBGLOG(INIT, ERROR, "wlanNetRegister: net_device context is not registered.\n");
 
@@ -2269,8 +2268,7 @@ printk(KERN_ALERT "DEBUG: Passed %s %d devname:%s\n",__FUNCTION__,__LINE__,prWde
 			wlanClearDevIdx(prWdev->netdev);
 			i4DevIdx = -1;
 			break;
-		} else
-			printk(KERN_ALERT "DEBUG: Passed %s %d devname:%s (need to be used everywhere \"wlan0\" is used)\n",__FUNCTION__,__LINE__,prWdev->netdev->name); //wlan0, driver->name causes null pointer dereference
+		}
 #endif
 		if (i4DevIdx != -1)
 			prGlueInfo->fgIsRegistered = TRUE;

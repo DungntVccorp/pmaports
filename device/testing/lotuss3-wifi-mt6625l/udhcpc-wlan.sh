@@ -1,5 +1,6 @@
 #!/bin/sh
-# udhcpc script for wlan0. /etc/resolv.conf is left alone (its nameserver is the LAN router).
+# udhcpc script for wlan0. /etc/resolv.conf gets the DNS servers of the network, if it names any
+# (the settings page of statusd can connect to networks other than the home LAN).
 # wlan0 gets its normal address with the LAN subnet route, so the phone is reachable over wifi
 # at its DHCP address whether the USB cable is in or not (the user connects over wifi, 12-24).
 # Side effect while the cable is in: the phone is also on usb0 with a LAN address in the same subnet
@@ -19,6 +20,7 @@ bound|renew)
 	ip addr flush dev $interface
 	ip addr add $ip/${mask:-24} dev $interface
 	[ -n "$gw" ] && ip route add default via $gw dev $interface metric 600
+	[ -n "$dns" ] && for d in $dns; do echo "nameserver $d"; done > /etc/resolv.conf
 	echo "$(date +%T) $ev ip=$ip/${mask} gw=$gw lease=$lease" > /run/wlan0.dhcp ;;
 esac
 exit 0

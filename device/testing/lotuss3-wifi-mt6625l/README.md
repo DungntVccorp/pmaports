@@ -47,4 +47,8 @@ output of `uname -v` to `kernel.ok` once the modules work on that kernel.
 Works on r22: scan, WPA2, DHCP, about 28 Mbit/s on 2.4 GHz, autostart at boot,
 11 hours on one association without errors.
 
-Not tested: 5 GHz, suspend, unloading the modules, Bluetooth, GPS, FM.
+5 GHz does not work on the phone: next to a 5 GHz access point it is received at
+-93 dBm or not at all, although the chip and the stock NVRAM report support. No
+antenna or a wrong RF setup; not resolved.
+
+Not tested: suspend, unloading the modules, Bluetooth, GPS, FM.
